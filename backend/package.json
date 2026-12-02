@@ -4,9 +4,11 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --test-concurrency=1 tests/app.test.js",
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=src/**/*.js tests/app.test.js",
+    "test:concurrency": "node --test tests/concurrency.test.js"
   },
   "keywords": [],
   "author": "",

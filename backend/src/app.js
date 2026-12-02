@@ -1,24 +1,20 @@
-
 const express = require('express');
 const cors = require('cors');
 
+const healthRoutes = require('./routes/healthRoutes');
+const productRoutes = require('./routes/productRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+
 const app = express();
 
-// Middleware
 app.use(cors());
-app.use(express.json());
 
-// Sample product data
-const products = [
-    { id: 1, name: 'Laptop', price: 55000 },
-    { id: 2, name: 'Mobile', price: 25000 },
-    { id: 3, name: 'Headphones', price: 2000 },
-    { id: 4, name: 'Keyboard', price: 1500 }
-];
+app.use(express.json({
+    limit: '100kb'
+}));
 
-// Home endpoint
 app.get('/', (req, res) => {
-    res.json({
+    return res.status(200).json({
         application: 'CloudCart',
         version: '1.0.0',
         message: 'CloudCart Backend is running',
@@ -26,77 +22,40 @@ app.get('/', (req, res) => {
     });
 });
 
-// Health check
-app.get('/health', (req, res) => {
-    res.status(200).json({
-        status: 'UP',
-        uptime: process.uptime(),
-        timestamp: new Date().toISOString()
+app.use('/', healthRoutes);
+
+app.use('/api/products', productRoutes);
+
+app.use('/api/orders', orderRoutes);
+
+app.use((req, res) => {
+    return res.status(404).json({
+        error: 'Route not found'
     });
 });
 
-// Readiness check
-app.get('/ready', (req, res) => {
-    res.status(200).json({
-        status: 'READY'
-    });
-});
+app.use((err, req, res, next) => {
+    if (res.headersSent) {
+        return next(err);
+    }
 
-// Products endpoint
-app.get('/api/products', (req, res) => {
-    res.status(200).json(products);
-});
-
-// Export application
-
-// Temporary order storage
-const orders = [];
-
-// Create an order
-app.post('/api/orders', (req, res) => {
-    const { productId, quantity } = req.body || {};
-
-    // Validate input
-    if (
-        !Number.isInteger(productId) ||
-        productId <= 0 ||
-        !Number.isInteger(quantity) ||
-        quantity <= 0 ||
-        quantity > 100
-    ) {
+    if (err.type === 'entity.parse.failed') {
         return res.status(400).json({
-            error: 'Valid productId and quantity (1-100) are required'
+            error: 'Invalid JSON request body'
         });
     }
 
-    // Find product
-    const product = products.find(p => p.id === productId);
-
-    if (!product) {
-        return res.status(404).json({
-            error: 'Product not found'
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({
+            error: 'Request body too large'
         });
     }
 
-    // Create order
-    const order = {
-        id: orders.length + 1,
-        productId: product.id,
-        productName: product.name,
-        quantity: quantity,
-        totalPrice: product.price * quantity,
-        status: 'CREATED',
-        createdAt: new Date().toISOString()
-    };
+    console.error('Application error:', err.message);
 
-    orders.push(order);
-
-    res.status(201).json(order);
-});
-
-// Retrieve all orders
-app.get('/api/orders', (req, res) => {
-    res.status(200).json(orders);
+    return res.status(500).json({
+        error: 'Internal server error'
+    });
 });
 
 module.exports = app;

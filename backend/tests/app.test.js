@@ -1,82 +1,269 @@
 
-const { test } = require('node:test');
+const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 
-const app = require('../src/app');
+const {
+    loadTestEnvironment
+} = require('./helpers/test-env');
 
-// Test 1: Home endpoint
-test('GET / should return application information', async () => {
+// Validate configuration before importing
+// the application and database pool.
+
+loadTestEnvironment();
+
+const app = require('../src/app');
+const pool = require('../src/config/db');
+
+let createdOrderId;
+
+// Verify database identity and baseline
+// before executing any API tests.
+
+before(async () => {
+
+    const identity = await pool.query(`
+        SELECT current_database() AS database,
+               current_user AS username
+    `);
+
+    assert.equal(
+        identity.rows[0].database,
+        'cloudcart_auto'
+    );
+
+    assert.equal(
+        identity.rows[0].username,
+        'cloudcart_app'
+    );
+
+    const products = await pool.query(`
+        SELECT id, stock
+        FROM public.products
+        ORDER BY id
+    `);
+
+    assert.deepEqual(products.rows, [
+        { id: 1, stock: 20 },
+        { id: 2, stock: 50 },
+        { id: 3, stock: 100 },
+        { id: 4, stock: 75 }
+    ]);
+
+    const orders = await pool.query(`
+        SELECT COUNT(*)::integer AS count
+        FROM public.orders
+    `);
+
+    assert.equal(orders.rows[0].count, 0);
+
+    console.log('Test database baseline verified');
+});
+
+// Release database resources after testing.
+
+after(async () => {
+
+    await pool.end();
+
+    console.log('Test database pool closed');
+});
+
+// TEST 1: Application endpoint
+
+test('GET / returns application information', async () => {
+
     const response = await request(app).get('/');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.application, 'CloudCart');
+    assert.equal(response.body.environment, 'test');
 });
 
-// Test 2: Health endpoint
-test('GET /health should return UP', async () => {
+// TEST 2: Health endpoint
+
+test('GET /health returns UP', async () => {
+
     const response = await request(app).get('/health');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.status, 'UP');
 });
 
-// Test 3: Readiness endpoint
-test('GET /ready should return READY', async () => {
+// TEST 3: Database readiness
+
+test('GET /ready verifies database connectivity', async () => {
+
     const response = await request(app).get('/ready');
 
     assert.equal(response.status, 200);
     assert.equal(response.body.status, 'READY');
+    assert.equal(response.body.database, 'UP');
 });
 
-// Test 4: Products endpoint
-test('GET /api/products should return four products', async () => {
-    const response = await request(app).get('/api/products');
+// TEST 4: Retrieve products
+
+test('GET /api/products returns four products', async () => {
+
+    const response = await request(app)
+        .get('/api/products');
 
     assert.equal(response.status, 200);
     assert.ok(Array.isArray(response.body));
     assert.equal(response.body.length, 4);
+
+    const laptop = response.body.find(
+        product => product.id === 1
+    );
+
+    assert.equal(laptop.name, 'Laptop');
+    assert.equal(laptop.price, 55000);
+    assert.equal(laptop.stock, 20);
 });
 
-// Test 5: Invalid endpoint
-test('Invalid endpoint should return 404', async () => {
-    const response = await request(app).get('/api/health');
+// TEST 5: Initial orders
 
-    assert.equal(response.status, 404);
+test('GET /api/orders returns an empty array', async () => {
+
+    const response = await request(app)
+        .get('/api/orders');
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, []);
 });
 
-// Test 6: Create a valid order
-test('POST /api/orders should create an order', async () => {
+// TEST 6: Create a valid order
+
+test('POST /api/orders creates a valid order', async () => {
+
     const response = await request(app)
         .post('/api/orders')
-        .send({ productId: 1, quantity: 2 });
+        .send({
+            productId: 1,
+            quantity: 2
+        });
 
     assert.equal(response.status, 201);
+    assert.equal(response.body.productId, 1);
     assert.equal(response.body.productName, 'Laptop');
     assert.equal(response.body.quantity, 2);
     assert.equal(response.body.totalPrice, 110000);
     assert.equal(response.body.status, 'CREATED');
+
+    assert.ok(Number.isInteger(response.body.id));
+
+    createdOrderId = response.body.id;
 });
 
-// Test 7: Retrieve orders
-test('GET /api/orders should return orders', async () => {
-    const response = await request(app).get('/api/orders');
+// TEST 7: Verify actual database stock
+
+test('Successful order reduces database stock', async () => {
+
+    const result = await pool.query(`
+        SELECT stock
+        FROM public.products
+        WHERE id = $1
+    `, [1]);
+
+    assert.equal(result.rows[0].stock, 18);
+});
+
+// TEST 8: Verify order persistence
+
+test('Created order is persisted in PostgreSQL', async () => {
+
+    const result = await pool.query(`
+        SELECT product_id,
+               product_name,
+               quantity,
+               total_price,
+               status
+        FROM public.orders
+        WHERE id = $1
+    `, [createdOrderId]);
+
+    assert.equal(result.rowCount, 1);
+
+    const order = result.rows[0];
+
+    assert.equal(order.product_id, 1);
+    assert.equal(order.product_name, 'Laptop');
+    assert.equal(order.quantity, 2);
+    assert.equal(Number(order.total_price), 110000);
+    assert.equal(order.status, 'CREATED');
+});
+
+// TEST 9: Retrieve created order
+
+test('GET /api/orders returns the created order', async () => {
+
+    const response = await request(app)
+        .get('/api/orders');
 
     assert.equal(response.status, 200);
-    assert.ok(Array.isArray(response.body));
+    assert.equal(response.body.length, 1);
+    assert.equal(response.body[0].id, createdOrderId);
 });
 
-// Test 8: Reject negative quantity
-test('POST /api/orders should reject negative quantity', async () => {
+// TEST 10: Negative quantity
+
+test('Negative quantity returns HTTP 400', async () => {
+
     const response = await request(app)
         .post('/api/orders')
-        .send({ productId: 1, quantity: -2 });
+        .send({ productId: 1, quantity: -5 });
 
     assert.equal(response.status, 400);
 });
 
-// Test 9: Reject unknown product
-test('POST /api/orders should reject unknown product', async () => {
+// TEST 11: Zero quantity
+
+test('Zero quantity returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .send({ productId: 1, quantity: 0 });
+
+    assert.equal(response.status, 400);
+});
+
+// TEST 12: Missing quantity
+
+test('Missing quantity returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .send({ productId: 1 });
+
+    assert.equal(response.status, 400);
+});
+
+// TEST 13: Excessive quantity
+
+test('Quantity above 100 returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .send({ productId: 1, quantity: 101 });
+
+    assert.equal(response.status, 400);
+});
+
+// TEST 14: Invalid data types
+
+test('String values return HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .send({ productId: '1', quantity: '2' });
+
+    assert.equal(response.status, 400);
+});
+
+// TEST 15: Nonexistent product
+
+test('Nonexistent product returns HTTP 404', async () => {
+
     const response = await request(app)
         .post('/api/orders')
         .send({ productId: 999, quantity: 2 });
@@ -85,20 +272,84 @@ test('POST /api/orders should reject unknown product', async () => {
     assert.equal(response.body.error, 'Product not found');
 });
 
-// Test 10: Reject missing input
-test('POST /api/orders should reject missing input', async () => {
+// TEST 16: Insufficient stock
+
+test('Insufficient stock returns HTTP 409', async () => {
+
     const response = await request(app)
         .post('/api/orders')
-        .send({});
+        .send({ productId: 1, quantity: 19 });
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error, 'Insufficient stock');
+});
+
+// TEST 17: Malformed JSON
+
+test('Malformed JSON returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .set('Content-Type', 'application/json')
+        .send('{"productId":1,"quantity":}');
+
+    assert.equal(response.status, 400);
+    assert.equal(
+        response.body.error,
+        'Invalid JSON request body'
+    );
+});
+
+// TEST 18: SQL injection-like input
+
+test('SQL injection-like input returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .post('/api/orders')
+        .send({
+            productId: '1 OR 1=1',
+            quantity: 2
+        });
 
     assert.equal(response.status, 400);
 });
 
-// Test 11: Reject excessive quantity
-test('POST /api/orders should reject excessive quantity', async () => {
-    const response = await request(app)
-        .post('/api/orders')
-        .send({ productId: 1, quantity: 101 });
+// TEST 19: Invalid route
 
-    assert.equal(response.status, 400);
+test('Invalid API route returns HTTP 404', async () => {
+
+    const response = await request(app)
+        .get('/api/invalid');
+
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error, 'Route not found');
+});
+
+// TEST 20: Final database integrity
+
+test('Rejected orders do not modify database records', async () => {
+
+    const products = await pool.query(`
+        SELECT id, stock
+        FROM public.products
+        ORDER BY id
+    `);
+
+    assert.deepEqual(products.rows, [
+        { id: 1, stock: 18 },
+        { id: 2, stock: 50 },
+        { id: 3, stock: 100 },
+        { id: 4, stock: 75 }
+    ]);
+
+    const orders = await pool.query(`
+        SELECT COUNT(*)::integer AS count,
+               SUM(quantity)::integer AS units,
+               SUM(total_price) AS total
+        FROM public.orders
+    `);
+
+    assert.equal(orders.rows[0].count, 1);
+    assert.equal(orders.rows[0].units, 2);
+    assert.equal(Number(orders.rows[0].total), 110000);
 });
