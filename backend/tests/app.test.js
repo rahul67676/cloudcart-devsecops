@@ -120,6 +120,179 @@ test('GET /api/products returns four products', async () => {
     assert.equal(laptop.price, 55000);
     assert.equal(laptop.stock, 20);
 });
+// TEST 4A: Retrieve individual product
+
+test('GET /api/products/1 returns Laptop details', async () => {
+
+    const response = await request(app)
+        .get('/api/products/1');
+
+    assert.equal(response.status, 200);
+
+    assert.match(
+        response.headers['content-type'],
+        /application\/json/
+    );
+
+    assert.equal(Array.isArray(response.body), false);
+
+    assert.deepEqual(response.body, {
+        id: 1,
+        name: 'Laptop',
+        description: 'High-performance laptop for work and study',
+        price: 55000,
+        stock: 20
+    });
+});
+
+
+// TEST 4B: Retrieve all products individually
+
+test('Individual product endpoints return correct product data', async () => {
+
+    const expectedProducts = [
+        { id: 1, name: 'Laptop', price: 55000, stock: 20 },
+        { id: 2, name: 'Mobile', price: 25000, stock: 50 },
+        { id: 3, name: 'Headphones', price: 2000, stock: 100 },
+        { id: 4, name: 'Keyboard', price: 1500, stock: 75 }
+    ];
+
+    for (const expected of expectedProducts) {
+
+        const response = await request(app)
+            .get(`/api/products/${expected.id}`);
+
+        assert.equal(response.status, 200);
+        assert.equal(response.body.id, expected.id);
+        assert.equal(response.body.name, expected.name);
+        assert.equal(response.body.price, expected.price);
+        assert.equal(response.body.stock, expected.stock);
+
+        assert.equal(
+            typeof response.body.description,
+            'string'
+        );
+    }
+});
+
+
+// TEST 4C: Nonexistent product
+
+test('GET nonexistent product returns HTTP 404', async () => {
+
+    const response = await request(app)
+        .get('/api/products/99999');
+
+    assert.equal(response.status, 404);
+
+    assert.deepEqual(response.body, {
+        error: 'Product not found'
+    });
+});
+
+
+// TEST 4D: Invalid product IDs
+
+test('Invalid product IDs return HTTP 400', async () => {
+
+    const invalidIds = [
+        'abc',
+        '0',
+        '-1',
+        '1.5',
+        '1e2',
+        '001'
+    ];
+
+    for (const id of invalidIds) {
+
+        const response = await request(app)
+            .get(`/api/products/${id}`);
+
+        assert.equal(
+            response.status,
+            400,
+            `Expected HTTP 400 for product ID: ${id}`
+        );
+
+        assert.deepEqual(response.body, {
+            error: 'Invalid product ID'
+        });
+    }
+});
+
+
+// TEST 4E: Maximum valid integer boundary
+
+test('Maximum PostgreSQL integer ID returns HTTP 404', async () => {
+
+    const response = await request(app)
+        .get('/api/products/2147483647');
+
+    assert.equal(response.status, 404);
+
+    assert.deepEqual(response.body, {
+        error: 'Product not found'
+    });
+});
+
+
+// TEST 4F: Integer overflow
+
+test('Product ID exceeding integer limit returns HTTP 400', async () => {
+
+    const response = await request(app)
+        .get('/api/products/2147483648');
+
+    assert.equal(response.status, 400);
+
+    assert.deepEqual(response.body, {
+        error: 'Invalid product ID'
+    });
+});
+
+
+// TEST 4G: SQL injection-like product ID
+
+test('SQL injection-like product ID returns HTTP 400', async () => {
+
+    const invalidId = encodeURIComponent('1 OR 1=1');
+
+    const response = await request(app)
+        .get(`/api/products/${invalidId}`);
+
+    assert.equal(response.status, 400);
+
+    assert.deepEqual(response.body, {
+        error: 'Invalid product ID'
+    });
+});
+
+
+// TEST 4H: Database integrity after product requests
+
+test('Product retrieval requests preserve database records', async () => {
+
+    const products = await pool.query(`
+        SELECT id, stock
+        FROM public.products
+        ORDER BY id
+    `);
+
+    assert.deepEqual(products.rows, [
+        { id: 1, stock: 20 },
+        { id: 2, stock: 50 },
+        { id: 3, stock: 100 },
+        { id: 4, stock: 75 }
+    ]);
+
+    const orders = await pool.query(`
+        SELECT COUNT(*)::integer AS count
+        FROM public.orders
+    `);
+
+    assert.equal(orders.rows[0].count, 0);
+});
 
 // TEST 5: Initial orders
 

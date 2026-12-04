@@ -1,0 +1,35 @@
+/* CloudCart Application Styles */
+
+.page-panel {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 32px;
+}
+
+.page-panel h1 {
+  color: #1e293b;
+  font-size: 32px;
+  margin-bottom: 16px;
+}
+
+.page-panel p {
+  color: #64748b;
+  font-size: 16px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+
+.page-panel .empty-state p {
+  color: #475569;
+}
+
+@media (max-width: 768px) {
+  .page-panel {
+    padding: 20px;
+  }
+
+  .page-panel h1 {
+    font-size: 26px;
+  }
+}
