@@ -34,3 +34,5 @@ Thumbs.db
 backups/
 *.dump
 *.backup
+# Docker Compose environment template
+!.env.compose.example
