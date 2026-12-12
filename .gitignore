@@ -36,3 +36,24 @@ backups/
 *.backup
 # Docker Compose environment template
 !.env.compose.example
+
+# Additional Terraform exclusions
+*.tfvars.json
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Allow safe Terraform variable templates
+!*.tfvars.example
+
+# AWS local credentials and configuration
+.aws/
+
+# Terraform generated lab artifacts
+/infrastructure/terraform/labs/02-variables/cloudcart-development.conf
+/infrastructure/terraform/labs/05-advanced/dependency-graph.dot

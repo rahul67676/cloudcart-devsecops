@@ -1,0 +1,4 @@
+app_name          = "cloudcart"
+environment       = "production"
+app_port          = 8080
+enable_monitoring = true

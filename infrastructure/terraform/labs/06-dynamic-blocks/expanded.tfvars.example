@@ -1,0 +1,16 @@
+port_mappings = {
+  primary = {
+    internal = 80
+    external = 18091
+  }
+
+  secondary = {
+    internal = 80
+    external = 18092
+  }
+
+  tertiary = {
+    internal = 80
+    external = 18093
+  }
+}

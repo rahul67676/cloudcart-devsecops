@@ -1,0 +1,18 @@
+server_count = 2
+
+services = {
+  frontend = {
+    port     = 80
+    replicas = 2
+  }
+
+  backend = {
+    port     = 3000
+    replicas = 2
+  }
+
+  database = {
+    port     = 5432
+    replicas = 1
+  }
+}
