@@ -1,0 +1,3 @@
+# Copy this file to backend.local.hcl.
+# Replace the placeholder with the existing state bucket name.
+bucket = "cloudcart-terraform-state-REPLACE_WITH_ACCOUNT_ID"

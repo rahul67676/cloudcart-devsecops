@@ -57,3 +57,6 @@ terraform.rc
 # Terraform generated lab artifacts
 /infrastructure/terraform/labs/02-variables/cloudcart-development.conf
 /infrastructure/terraform/labs/05-advanced/dependency-graph.dot
+
+# Local Terraform backend configuration
+backend.local.hcl
