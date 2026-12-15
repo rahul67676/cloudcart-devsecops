@@ -1,0 +1,94 @@
+name: Terraform CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  terraform-validation:
+    name: Terraform Validation and Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Verify Terraform version
+        run: terraform version
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive -diff infrastructure/terraform
+
+      - name: Initialize VPC module
+        working-directory: infrastructure/terraform/modules/vpc
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate VPC module
+        working-directory: infrastructure/terraform/modules/vpc
+        run: terraform validate -no-color
+
+      - name: Run VPC mock provider tests
+        working-directory: infrastructure/terraform/modules/vpc
+        shell: bash
+        run: |
+          set -o pipefail
+
+          terraform test -no-color | tee "$RUNNER_TEMP/vpc-tests.log"
+
+          if ! grep -Fq "Success! 4 passed, 0 failed." \
+            "$RUNNER_TEMP/vpc-tests.log"; then
+            echo "FAIL: Expected four successful Terraform tests"
+            exit 1
+          fi
+
+          echo "PASS: All four VPC tests executed successfully"
+
+      - name: Initialize development environment
+        working-directory: infrastructure/terraform/environments/dev
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate development environment
+        working-directory: infrastructure/terraform/environments/dev
+        run: terraform validate -no-color
+
+      - name: Initialize remote state bootstrap
+        working-directory: infrastructure/terraform/bootstrap/remote-state
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate remote state bootstrap
+        working-directory: infrastructure/terraform/bootstrap/remote-state
+        run: terraform validate -no-color
+
+      - name: Verify provider lock files unchanged
+        run: |
+          git diff --exit-code -- infrastructure/terraform
+
+          echo "PASS: Tracked Terraform files remain unchanged"
+
+      - name: Terraform CI summary
+        run: |
+          echo "Terraform formatting: PASSED"
+          echo "VPC module validation: PASSED"
+          echo "VPC mock tests: 4/4 PASSED"
+          echo "Development validation: PASSED"
+          echo "Bootstrap validation: PASSED"
+          echo "No AWS resources provisioned"
