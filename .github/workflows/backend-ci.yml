@@ -1,0 +1,129 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ci:
+    name: Backend Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cloudcart_auto
+          POSTGRES_USER: cloudcart_auto_admin
+          POSTGRES_PASSWORD: ci_admin_test_only
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U cloudcart_auto_admin -d cloudcart_auto"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Initialize test database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" \
+            psql -v ON_ERROR_STOP=1 \
+            -U cloudcart_auto_admin \
+            -d cloudcart_auto \
+            < database/init/001_schema.sql
+
+          docker exec -i "$POSTGRES_CONTAINER" \
+            psql -v ON_ERROR_STOP=1 \
+            -U cloudcart_auto_admin \
+            -d cloudcart_auto \
+            < database/init/002_seed.sql
+
+          docker exec -i "$POSTGRES_CONTAINER" \
+            psql -v ON_ERROR_STOP=1 \
+            -U cloudcart_auto_admin \
+            -d cloudcart_auto <<'SQL'
+          CREATE ROLE cloudcart_app
+            LOGIN PASSWORD 'ci_app_test_only';
+
+          GRANT CONNECT ON DATABASE cloudcart_auto
+            TO cloudcart_app;
+
+          GRANT USAGE ON SCHEMA public
+            TO cloudcart_app;
+
+          GRANT SELECT, UPDATE ON public.products
+            TO cloudcart_app;
+
+          GRANT SELECT, INSERT, UPDATE ON public.orders
+            TO cloudcart_app;
+
+          GRANT USAGE, SELECT ON ALL SEQUENCES
+            IN SCHEMA public TO cloudcart_app;
+          SQL
+
+      - name: Configure isolated test environment
+        working-directory: backend
+        run: |
+          umask 077
+
+          cat > .env.test <<'ENVFILE'
+          NODE_ENV=test
+          PORT=3005
+          DB_HOST=127.0.0.1
+          DB_PORT=5434
+          DB_NAME=cloudcart_auto
+          DB_USER=cloudcart_app
+          DB_PASSWORD=ci_app_test_only
+          DB_POOL_MAX=5
+          DB_IDLE_TIMEOUT=10000
+          DB_CONNECTION_TIMEOUT=5000
+          ENVFILE
+
+      - name: Run backend API tests
+        working-directory: backend
+        run: npm test
+
+      - name: Reset test database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$POSTGRES_CONTAINER" \
+            psql -v ON_ERROR_STOP=1 \
+            -U cloudcart_auto_admin \
+            -d cloudcart_auto \
+            < database/test/reset.sql
+
+      - name: Run concurrency tests
+        working-directory: backend
+        run: npm run test:concurrency
+
+      - name: Remove temporary test configuration
+        if: always()
+        working-directory: backend
+        run: rm -f .env.test
