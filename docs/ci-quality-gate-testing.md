@@ -41,7 +41,18 @@ The repository quality gate explicitly failed.
 The original frontend Dockerfile was restored from main.
 Its Git blob hash was verified against the original.
 
-Recovery CI verification is pending.
+Recovery CI verification completed successfully.
+
+- Recovery commit: 7b4ed01
+- Successful pull request checks: 9/9
+- Failed pull request checks: 0
+- Original Dockerfile integrity verified
+- Final pull request difference: documentation only
+- Pull request #8 successfully merged
+- Merge commit: 2142a4c
+- Post-merge workflows: 7/7 successful
+- Post-merge jobs: 10/10 successful
+- Temporary local and remote test branches deleted
 
 ## Conclusion
 
@@ -49,3 +60,18 @@ The negative test demonstrated failure detection,
 dependent quality gate evaluation, and matrix job isolation.
 
 Branch protection enforcement is evaluated separately.
+
+
+## Branch Protection
+
+Classic branch protection was configured for main
+with nine required CI status checks.
+
+GitHub reported that enforcement is unavailable
+under the current private repository subscription.
+
+Manual verification of successful CI checks was
+performed before merging pull request #8.
+
+This is a procedural control, not enforced
+branch protection.
