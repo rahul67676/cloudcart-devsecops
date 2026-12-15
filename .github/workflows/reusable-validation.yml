@@ -1,0 +1,85 @@
+name: Reusable Repository Validation
+
+on:
+  workflow_call:
+    inputs:
+      validation-context:
+        description: Context supplied by the caller workflow
+        required: true
+        type: string
+    outputs:
+      validation-result:
+        description: Repository validation result
+        value: ${{ jobs.repository-validation.outputs.result }}
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    name: Validate CloudCart Repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    outputs:
+      result: ${{ steps.validate.outputs.result }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate required project files
+        id: validate
+        shell: bash
+        env:
+          VALIDATION_CONTEXT: ${{ inputs.validation-context }}
+        run: |
+          set -euo pipefail
+
+          echo "Validation context: $VALIDATION_CONTEXT"
+
+          REQUIRED_FILES=(
+            "backend/package.json"
+            "backend/package-lock.json"
+            "backend/Dockerfile"
+            "frontend/package.json"
+            "frontend/package-lock.json"
+            "frontend/Dockerfile"
+            "compose.yaml"
+            ".github/workflows/backend-ci.yml"
+            ".github/workflows/frontend-ci.yml"
+            ".github/workflows/docker-ci.yml"
+            ".github/workflows/terraform-ci.yml"
+            ".github/workflows/compose-ci.yml"
+            ".github/workflows/configuration-ci.yml"
+          )
+
+          for file in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty required file: $file"
+              exit 1
+            fi
+
+            echo "PASS: $file"
+          done
+
+          echo "result=passed" >> "$GITHUB_OUTPUT"
+
+          echo "PASS: Repository structure validated"
+
+      - name: Publish validation summary
+        shell: bash
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'REPORT'
+          ## CloudCart Repository Validation
+
+          | Check | Result |
+          |---|---|
+          | Backend required files | PASS |
+          | Frontend required files | PASS |
+          | Docker Compose configuration file | PASS |
+          | Existing CI workflow files | PASS |
+          | Repository structure validation | PASS |
+          REPORT

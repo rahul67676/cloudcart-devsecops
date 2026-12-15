@@ -1,0 +1,72 @@
+name: PR Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    name: Reusable Repository Checks
+    uses: ./.github/workflows/reusable-validation.yml
+    with:
+      validation-context: ${{ github.event_name }}
+
+  quality-gate:
+    name: Repository Quality Gate
+    needs:
+      - repository-validation
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Evaluate reusable workflow result
+        shell: bash
+        env:
+          VALIDATION_STATUS: ${{ needs.repository-validation.result }}
+          VALIDATION_OUTPUT: ${{ needs.repository-validation.outputs.validation-result }}
+        run: |
+          set -euo pipefail
+
+          echo "Validation job status: $VALIDATION_STATUS"
+          echo "Validation workflow output: $VALIDATION_OUTPUT"
+
+          if [[ "$VALIDATION_STATUS" != "success" ]]; then
+            echo "::error::Repository validation did not succeed"
+            exit 1
+          fi
+
+          if [[ "$VALIDATION_OUTPUT" != "passed" ]]; then
+            echo "::error::Unexpected reusable workflow output"
+            exit 1
+          fi
+
+          echo "PASS: Repository quality gate"
+
+      - name: Publish quality gate summary
+        shell: bash
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'REPORT'
+          ## CloudCart Repository Quality Gate
+
+          | Check | Result |
+          |---|---|
+          | Reusable workflow execution | PASS |
+          | Repository structure validation | PASS |
+          | Workflow output verification | PASS |
+          | Repository quality gate | PASS |
+
+          Functional CI checks are evaluated separately.
+          REPORT
