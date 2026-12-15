@@ -51,3 +51,56 @@ jobs:
           du -sh dist
           ls -lh dist
           ls -lh dist/assets
+
+      - name: Generate production build checksums
+        run: |
+          cd dist
+
+          find . -type f ! -path './SHA256SUMS' -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS
+
+          test -s SHA256SUMS
+
+          echo "=== Production build checksums ==="
+          cat SHA256SUMS
+
+      - name: Upload frontend production artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudcart-frontend-build
+          path: frontend/dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  artifact-verification:
+    name: Frontend Artifact Verification
+    runs-on: ubuntu-latest
+    needs: frontend-ci
+    timeout-minutes: 5
+
+    steps:
+      - name: Download frontend production artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudcart-frontend-build
+          path: verified-build
+
+      - name: Verify downloaded artifact
+        working-directory: verified-build
+        shell: bash
+        run: |
+          test -s index.html
+          test -d assets
+          test -s SHA256SUMS
+
+          echo "=== Verify SHA-256 checksums ==="
+
+          sha256sum --check SHA256SUMS
+
+          echo "=== Artifact contents ==="
+
+          find . -type f
+          du -sh .
+
+          echo "PASS: Frontend artifact integrity verified"
