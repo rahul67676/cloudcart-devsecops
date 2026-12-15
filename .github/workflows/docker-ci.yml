@@ -1,0 +1,101 @@
+name: Docker CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    name: Docker Build - ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          - backend
+          - frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.component }}
+          file: ./${{ matrix.component }}/Dockerfile
+          push: false
+          load: true
+          tags: cloudcart-${{ matrix.component }}:ci
+          cache-from: type=gha,scope=cloudcart-${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=cloudcart-${{ matrix.component }}
+
+      - name: Inspect Docker image
+        env:
+          IMAGE: cloudcart-${{ matrix.component }}:ci
+        run: |
+          docker image inspect "$IMAGE" \
+            --format 'Image ID: {{.Id}}'
+
+          docker image inspect "$IMAGE" \
+            --format 'Configured user: {{.Config.User}}'
+
+          docker image inspect "$IMAGE" \
+            --format 'Exposed ports: {{json .Config.ExposedPorts}}'
+
+          docker image inspect "$IMAGE" \
+            --format 'Healthcheck: {{json .Config.Healthcheck}}'
+
+          docker image ls "$IMAGE"
+
+      - name: Verify non-root runtime user
+        env:
+          IMAGE: cloudcart-${{ matrix.component }}:ci
+        run: |
+          USER_ID=$(docker run --rm \
+            --entrypoint id "$IMAGE" -u)
+
+          echo "Runtime UID: $USER_ID"
+
+          if ! [[ "$USER_ID" =~ ^[0-9]+$ ]]; then
+            echo "FAIL: Invalid runtime UID"
+            exit 1
+          fi
+
+          if [ "$USER_ID" -eq 0 ]; then
+            echo "FAIL: Container runs as root"
+            exit 1
+          fi
+
+          echo "PASS: Container runs as non-root"
+
+      - name: Verify image healthcheck configuration
+        env:
+          IMAGE: cloudcart-${{ matrix.component }}:ci
+        run: |
+          HEALTHCHECK=$(docker image inspect "$IMAGE" \
+            --format '{{if .Config.Healthcheck}}{{json .Config.Healthcheck.Test}}{{else}}missing{{end}}')
+
+          if [ "$HEALTHCHECK" = "missing" ] ||
+             [ "$HEALTHCHECK" = '["NONE"]' ] ||
+             [ "$HEALTHCHECK" = "null" ] ||
+             [ "$HEALTHCHECK" = "[]" ]; then
+            echo "FAIL: Image healthcheck missing or disabled"
+            exit 1
+          fi
+
+          echo "PASS: Image healthcheck configured"
+          echo "$HEALTHCHECK"
