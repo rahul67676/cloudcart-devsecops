@@ -1,0 +1,212 @@
+name: Compose Integration CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-integration:
+    name: CloudCart Runtime Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      COMPOSE_PROJECT_NAME: cloudcart-ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker and Compose versions
+        run: |
+          docker version
+          docker compose version
+
+      - name: Generate temporary CI credentials
+        shell: bash
+        run: |
+          umask 077
+
+          ADMIN_PASSWORD=$(openssl rand -hex 24)
+          APP_PASSWORD=$(openssl rand -hex 24)
+
+          echo "::add-mask::$ADMIN_PASSWORD"
+          echo "::add-mask::$APP_PASSWORD"
+
+          cat > "$RUNNER_TEMP/cloudcart-ci.env" <<ENVFILE
+          POSTGRES_DB=cloudcart_ci
+          POSTGRES_USER=cloudcart_ci_admin
+          POSTGRES_PASSWORD=$ADMIN_PASSWORD
+          CLOUDCART_APP_PASSWORD=$APP_PASSWORD
+          ENVFILE
+
+          echo "Temporary CI credentials generated"
+
+      - name: Configure isolated CI database volume
+        run: |
+          cat > "$RUNNER_TEMP/cloudcart-ci.override.yaml" <<'YAML'
+          volumes:
+            postgres-data:
+              name: ${COMPOSE_PROJECT_NAME}-postgres-data
+          YAML
+
+      - name: Validate Compose configuration
+        run: |
+          docker compose \
+            --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+            -f compose.yaml \
+            -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+            config --quiet
+
+          echo "PASS: Compose configuration valid"
+
+      - name: Build and start CloudCart services
+        run: |
+          docker compose \
+            --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+            -f compose.yaml \
+            -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+            up -d --build --wait --wait-timeout 180
+
+      - name: Verify container health
+        shell: bash
+        run: |
+          for SERVICE in db backend frontend; do
+
+            CONTAINER_ID=$(docker compose \
+              --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+              -f compose.yaml \
+              -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+              ps -q "$SERVICE")
+
+            test -n "$CONTAINER_ID"
+
+            HEALTH=$(docker inspect \
+              --format '{{.State.Health.Status}}' \
+              "$CONTAINER_ID")
+
+            echo "$SERVICE health: $HEALTH"
+
+            if [ "$HEALTH" != "healthy" ]; then
+              echo "FAIL: $SERVICE is not healthy"
+              exit 1
+            fi
+
+          done
+
+          echo "PASS: All three containers healthy"
+
+      - name: Verify frontend HTTP response
+        run: |
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8080/ \
+            -o "$RUNNER_TEMP/cloudcart-index.html"
+
+          test -s "$RUNNER_TEMP/cloudcart-index.html"
+
+          echo "PASS: Frontend responding"
+
+      - name: Verify Nginx health endpoint
+        run: |
+          RESPONSE=$(curl --fail --silent --show-error \
+            http://127.0.0.1:8080/nginx-health)
+
+          test "$RESPONSE" = "UP"
+
+          echo "PASS: Nginx health endpoint"
+
+      - name: Verify backend health and readiness
+        run: |
+          docker compose \
+            --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+            -f compose.yaml \
+            -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+            exec -T backend node -e '
+              (async () => {
+                for (const path of ["/health", "/ready"]) {
+                  const response = await fetch(
+                    "http://127.0.0.1:3000" + path
+                  );
+                  if (!response.ok) {
+                    throw new Error(path + ": " + response.status);
+                  }
+                  console.log("PASS: " + path);
+                }
+              })().catch(error => {
+                console.error(error);
+                process.exit(1);
+              });
+            '
+
+      - name: Verify product API through Nginx
+        run: |
+          curl --fail --silent --show-error \
+            http://127.0.0.1:8080/api/products \
+            -o "$RUNNER_TEMP/cloudcart-products.json"
+
+          jq -e '
+            if type == "array" then .
+            elif (.products | type) == "array" then .products
+            elif (.data | type) == "array" then .data
+            else error("Unexpected product response")
+            end
+            | length == 4 and
+              (map(.name) | sort ==
+                ["Headphones", "Keyboard", "Laptop", "Mobile"])
+          ' "$RUNNER_TEMP/cloudcart-products.json"
+
+          echo "PASS: Four seeded products returned through Nginx"
+
+      - name: Display container diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/cloudcart-ci.env" ] &&
+             [ -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" ]; then
+
+            docker compose \
+              --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+              -f compose.yaml \
+              -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+              ps -a
+
+            docker compose \
+              --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+              -f compose.yaml \
+              -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+              logs --no-color --tail=100
+
+          fi
+
+      - name: Clean up isolated CI resources
+        if: always()
+        shell: bash
+        run: |
+          CLEANUP_EXIT=0
+
+          if [ -f "$RUNNER_TEMP/cloudcart-ci.env" ] &&
+             [ -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" ]; then
+
+            docker compose \
+              --env-file "$RUNNER_TEMP/cloudcart-ci.env" \
+              -f compose.yaml \
+              -f "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+              down --volumes --remove-orphans || CLEANUP_EXIT=1
+
+          fi
+
+          rm -f \
+            "$RUNNER_TEMP/cloudcart-ci.env" \
+            "$RUNNER_TEMP/cloudcart-ci.override.yaml" \
+            "$RUNNER_TEMP/cloudcart-index.html" \
+            "$RUNNER_TEMP/cloudcart-products.json" \
+            || CLEANUP_EXIT=1
+
+          exit "$CLEANUP_EXIT"
