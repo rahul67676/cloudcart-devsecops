@@ -1,0 +1,85 @@
+name: Secure Configuration CI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  configuration-validation:
+    name: Validate Secure Configuration
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Validate repository variables
+        shell: bash
+        env:
+          APP_NAME: ${{ vars.CLOUDCART_APP_NAME }}
+          APP_ENVIRONMENT: ${{ vars.CLOUDCART_ENVIRONMENT }}
+          AWS_REGION: ${{ vars.CLOUDCART_AWS_REGION }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$APP_NAME" != "CloudCart" ]]; then
+            echo "::error::Invalid application name"
+            exit 1
+          fi
+
+          if [[ "$APP_ENVIRONMENT" != "development" ]]; then
+            echo "::error::Invalid application environment"
+            exit 1
+          fi
+
+          if [[ "$AWS_REGION" != "us-east-1" ]]; then
+            echo "::error::Invalid AWS region"
+            exit 1
+          fi
+
+          echo "PASS: Application name: $APP_NAME"
+          echo "PASS: Environment: $APP_ENVIRONMENT"
+          echo "PASS: AWS region: $AWS_REGION"
+
+      - name: Validate protected demonstration secret
+        shell: bash
+        env:
+          DEMO_TOKEN: ${{ secrets.CLOUDCART_CI_DEMO_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$DEMO_TOKEN" ]]; then
+            echo "::error::Required CI demonstration secret is missing"
+            exit 1
+          fi
+
+          if ! [[ "$DEMO_TOKEN" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Invalid demonstration secret format"
+            exit 1
+          fi
+
+          echo "PASS: Required secret is available"
+          echo "PASS: Secret format validated"
+          echo "PASS: Secret value was not displayed"
+
+      - name: Publish secure configuration summary
+        shell: bash
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'REPORT'
+          ## CloudCart Secure Configuration Report
+
+          | Security check | Result |
+          |---|---|
+          | Application variable | PASS |
+          | Environment variable | PASS |
+          | AWS region variable | PASS |
+          | Required secret availability | PASS |
+          | Secret format validation | PASS |
+          | Secret value disclosure | Not performed |
+          | Repository token permissions | None granted |
+          REPORT
+
+          echo "PASS: Secure configuration summary generated"
