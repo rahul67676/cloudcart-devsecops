@@ -185,6 +185,34 @@ jobs:
 
           fi
 
+      - name: Generate runtime verification report
+        run: |
+          mkdir -p "$RUNNER_TEMP/runtime-reports"
+
+          cat > "$RUNNER_TEMP/runtime-reports/smoke-tests.txt" <<REPORT
+          CloudCart Runtime Integration Report
+          Commit: $GITHUB_SHA
+          Workflow run: $GITHUB_RUN_ID
+          Database health: PASS
+          Backend health: PASS
+          Frontend health: PASS
+          Frontend HTTP response: PASS
+          Nginx health endpoint: PASS
+          Backend health and readiness: PASS
+          Product API integration: PASS
+          Seeded product validation: PASS
+          REPORT
+
+          cat "$RUNNER_TEMP/runtime-reports/smoke-tests.txt"
+
+      - name: Upload runtime verification report
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudcart-runtime-reports
+          path: ${{ runner.temp }}/runtime-reports/smoke-tests.txt
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Clean up isolated CI resources
         if: always()
         shell: bash

@@ -92,3 +92,12 @@ jobs:
           echo "Development validation: PASSED"
           echo "Bootstrap validation: PASSED"
           echo "No AWS resources provisioned"
+
+      - name: Upload Terraform test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudcart-terraform-reports
+          path: ${{ runner.temp }}/vpc-tests.log
+          retention-days: 7
+          if-no-files-found: warn

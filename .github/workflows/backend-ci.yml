@@ -107,7 +107,10 @@ jobs:
 
       - name: Run backend API tests
         working-directory: backend
-        run: npm test
+        run: |
+          mkdir -p "$RUNNER_TEMP/backend-reports"
+          set -o pipefail
+          npm run test:coverage 2>&1 | tee "$RUNNER_TEMP/backend-reports/api-coverage.txt"
 
       - name: Reset test database
         env:
@@ -121,9 +124,21 @@ jobs:
 
       - name: Run concurrency tests
         working-directory: backend
-        run: npm run test:concurrency
+        run: |
+          mkdir -p "$RUNNER_TEMP/backend-reports"
+          set -o pipefail
+          npm run test:concurrency 2>&1 | tee "$RUNNER_TEMP/backend-reports/concurrency.txt"
 
       - name: Remove temporary test configuration
         if: always()
         working-directory: backend
         run: rm -f .env.test
+
+      - name: Upload backend test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudcart-backend-reports
+          path: ${{ runner.temp }}/backend-reports/*.txt
+          retention-days: 7
+          if-no-files-found: warn
