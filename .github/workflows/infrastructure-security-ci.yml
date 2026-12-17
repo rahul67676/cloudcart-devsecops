@@ -1,0 +1,176 @@
+name: Infrastructure Security CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    name: Checkov Security Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare Terraform scan scope
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SCAN_DIR="$RUNNER_TEMP/iac-source"
+
+          mkdir -p "$SCAN_DIR"
+          mkdir -p "$RUNNER_TEMP/security-reports"
+
+          git ls-files -z -- \
+            infrastructure/terraform/bootstrap \
+            infrastructure/terraform/environments \
+            infrastructure/terraform/modules |
+          while IFS= read -r -d '' FILE
+          do
+            case "$FILE" in
+              *.tf)
+                mkdir -p "$SCAN_DIR/$(dirname "$FILE")"
+                cp "$FILE" "$SCAN_DIR/$FILE"
+                ;;
+            esac
+          done
+
+          COUNT=$(find "$SCAN_DIR" \
+            -type f -name '*.tf' | wc -l)
+
+          test "$COUNT" -gt 0
+
+          echo "Terraform source files: $COUNT"
+
+      - name: Run Checkov security assessment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CHECKOV_EXIT=0
+
+          docker run --rm \
+            -v "$RUNNER_TEMP/iac-source:/scan:ro" \
+            bridgecrew/checkov@sha256:acd111fb24e3d81856817aa2fbd113f39f0d40fcc895fb7670e5421731a053bc \
+            -d /scan/infrastructure/terraform \
+            --framework terraform \
+            --output json \
+            --skip-download \
+            > "$RUNNER_TEMP/security-reports/checkov.json" \
+            || CHECKOV_EXIT=$?
+
+          test "$CHECKOV_EXIT" -le 1
+
+          python3 scripts/security/checkov-regression.py \
+            infrastructure/terraform/checkov-baseline.json \
+            "$RUNNER_TEMP/security-reports/checkov.json" \
+            "$CHECKOV_EXIT" |
+            tee "$RUNNER_TEMP/security-reports/checkov-summary.txt"
+
+      - name: Upload Checkov reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-checkov-reports
+          path: ${{ runner.temp }}/security-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  tflint:
+    name: TFLint Infrastructure Linting
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize TFLint plugins
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker volume create cloudcart-tflint-plugins
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/data:ro" \
+            -v cloudcart-tflint-plugins:/root/.tflint.d/plugins \
+            -w /data/infrastructure/terraform \
+            ghcr.io/terraform-linters/tflint@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc \
+            --init
+
+      - name: Run recursive TFLint validation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/tflint-reports"
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/data:ro" \
+            -v cloudcart-tflint-plugins:/root/.tflint.d/plugins \
+            -w /data/infrastructure/terraform \
+            ghcr.io/terraform-linters/tflint@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc \
+            --recursive \
+            --config=/data/infrastructure/terraform/.tflint.hcl \
+            --format=json \
+            > "$RUNNER_TEMP/tflint-reports/tflint.json"
+
+          echo "PASS: Recursive Terraform linting"
+
+      - name: Upload TFLint reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-tflint-reports
+          path: ${{ runner.temp }}/tflint-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  infrastructure-regression-gate:
+    name: Infrastructure Regression Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - checkov
+      - tflint
+
+    if: always()
+
+    steps:
+      - name: Evaluate infrastructure regression results
+        shell: bash
+        env:
+          CHECKOV_RESULT: ${{ needs.checkov.result }}
+          TFLINT_RESULT: ${{ needs.tflint.result }}
+        run: |
+          set -euo pipefail
+
+          echo "Checkov regression: $CHECKOV_RESULT"
+          echo "TFLint: $TFLINT_RESULT"
+
+          test "$CHECKOV_RESULT" = "success"
+          test "$TFLINT_RESULT" = "success"
+
+          echo "PASS: Infrastructure Regression Gate"
+          echo "NOTE: This is not production security approval"

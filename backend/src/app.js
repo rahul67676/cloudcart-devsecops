@@ -7,7 +7,29 @@ const orderRoutes = require('./routes/orderRoutes');
 
 const app = express();
 
-app.use(cors());
+app.disable('x-powered-by');
+
+const developmentOrigins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173'
+];
+
+const defaultOrigins = process.env.NODE_ENV === 'production'
+    ? ''
+    : developmentOrigins.join(',');
+
+const allowedOrigins = (
+    process.env.CORS_ALLOWED_ORIGINS ?? defaultOrigins
+)
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+
+app.use(cors({
+    origin: allowedOrigins
+}));
 
 app.use(express.json({
     limit: '100kb'

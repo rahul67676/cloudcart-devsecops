@@ -60,3 +60,6 @@ terraform.rc
 
 # Local Terraform backend configuration
 backend.local.hcl
+
+# SonarQube scanner working files
+.scannerwork/

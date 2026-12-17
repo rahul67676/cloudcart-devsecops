@@ -1,0 +1,218 @@
+name: Source Security CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scanning:
+    name: Gitleaks Secret Scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan Git history
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/security-reports"
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -v "$RUNNER_TEMP/security-reports:/reports" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
+            git /repo \
+            --log-opts="--all" \
+            --redact=100 \
+            --report-format json \
+            --report-path /reports/gitleaks.json \
+            --exit-code 1
+
+      - name: Upload redacted secret scan report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-gitleaks-report
+          path: ${{ runner.temp }}/security-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  dependency-audit:
+    name: npm Security Audit - ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          - backend
+          - frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Audit production and development dependencies
+        working-directory: ${{ matrix.component }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT_DIR="$RUNNER_TEMP/security-reports"
+
+          mkdir -p "$REPORT_DIR"
+
+          PRODUCTION_EXIT=0
+          FULL_EXIT=0
+
+          npm audit \
+            --omit=dev \
+            --audit-level=high \
+            --json \
+            > "$REPORT_DIR/npm-production.json" \
+            || PRODUCTION_EXIT=$?
+
+          npm audit \
+            --audit-level=high \
+            --json \
+            > "$REPORT_DIR/npm-full.json" \
+            || FULL_EXIT=$?
+
+          node -e '
+            const fs = require("node:fs");
+
+            for (const file of process.argv.slice(1)) {
+              const report = JSON.parse(
+                fs.readFileSync(file, "utf8")
+              );
+
+              if (report.error ||
+                  !report.metadata?.vulnerabilities) {
+                throw new Error("Invalid audit report: " + file);
+              }
+
+              const counts = report.metadata.vulnerabilities;
+
+              console.log(file, counts);
+
+              if (counts.high > 0 || counts.critical > 0) {
+                process.exitCode = 1;
+              }
+            }
+          ' "$REPORT_DIR/npm-production.json" \
+            "$REPORT_DIR/npm-full.json"
+
+          test "$PRODUCTION_EXIT" -eq 0
+          test "$FULL_EXIT" -eq 0
+
+          echo "PASS: npm security audits"
+
+      - name: Upload dependency audit reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-npm-${{ matrix.component }}-reports
+          path: ${{ runner.temp }}/security-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  filesystem-scanning:
+    name: Trivy Filesystem Scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan application filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/security-reports"
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -v "$RUNNER_TEMP/security-reports:/reports" \
+            aquasec/trivy:0.77.0 \
+            fs \
+            --scanners vuln \
+            --severity HIGH,CRITICAL \
+            --format json \
+            --output /reports/trivy-filesystem.json \
+            --exit-code 1 \
+            --timeout 10m \
+            /repo
+
+          echo "PASS: Trivy filesystem security gate"
+
+      - name: Upload filesystem security report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-trivy-filesystem-report
+          path: ${{ runner.temp }}/security-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+  source-security-gate:
+    name: Source Security Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - secret-scanning
+      - dependency-audit
+      - filesystem-scanning
+
+    if: always()
+
+    steps:
+      - name: Evaluate source security results
+        shell: bash
+        env:
+          SECRET_RESULT: ${{ needs.secret-scanning.result }}
+          AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+          FILESYSTEM_RESULT: ${{ needs.filesystem-scanning.result }}
+        run: |
+          set -euo pipefail
+
+          echo "Gitleaks: $SECRET_RESULT"
+          echo "npm audit: $AUDIT_RESULT"
+          echo "Trivy filesystem: $FILESYSTEM_RESULT"
+
+          test "$SECRET_RESULT" = "success"
+          test "$AUDIT_RESULT" = "success"
+          test "$FILESYSTEM_RESULT" = "success"
+
+          echo "PASS: Source Security Quality Gate"

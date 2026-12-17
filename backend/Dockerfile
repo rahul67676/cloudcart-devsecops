@@ -4,9 +4,16 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Apply operating system security updates
+RUN apk upgrade --no-cache
+
 COPY package.json package-lock.json ./
 
-RUN npm ci --omit=dev && npm cache clean --force
+# Install production dependencies and remove unused npm CLI
+RUN npm ci --omit=dev \
+    && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --chown=node:node src ./src
 
