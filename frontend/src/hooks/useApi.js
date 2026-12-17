@@ -38,7 +38,12 @@ function useApi(requestFunction) {
       }
     }
 
-    fetchData()
+    fetchData().catch(requestError => {
+      if (active) {
+        setError(requestError)
+        setLoading(false)
+      }
+    })
 
     return () => {
       active = false

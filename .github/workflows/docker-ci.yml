@@ -20,7 +20,7 @@ jobs:
   docker-build:
     name: Docker Build - ${{ matrix.component }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
@@ -105,3 +105,184 @@ jobs:
 
           echo "PASS: Image healthcheck configured"
           echo "$HEALTHCHECK"
+
+      - name: Export Docker image for security scanning
+        shell: bash
+        env:
+          IMAGE: cloudcart-${{ matrix.component }}:ci
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/security-reports"
+
+          docker save \
+            -o "$RUNNER_TEMP/cloudcart-image.tar" \
+            "$IMAGE"
+
+          docker image inspect "$IMAGE" \
+            --format '{{.Id}}' \
+            > "$RUNNER_TEMP/security-reports/image-id.txt"
+
+          test -s "$RUNNER_TEMP/cloudcart-image.tar"
+
+          echo "PASS: Image exported for security scanning"
+
+      - name: Scan Docker image with Trivy
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker volume create cloudcart-trivy-cache
+
+          docker run --rm \
+            -v cloudcart-trivy-cache:/root/.cache/trivy \
+            -v "$RUNNER_TEMP/cloudcart-image.tar:/image.tar:ro" \
+            -v "$RUNNER_TEMP/security-reports:/reports" \
+            aquasec/trivy:0.77.0 \
+            image \
+            --input /image.tar \
+            --scanners vuln \
+            --format json \
+            --output /reports/image-vulnerabilities.json \
+            --exit-code 0 \
+            --timeout 10m
+
+          test -s \
+            "$RUNNER_TEMP/security-reports/image-vulnerabilities.json"
+
+          echo "PASS: Image vulnerability report generated"
+
+      - name: Generate CycloneDX SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm \
+            -v cloudcart-trivy-cache:/root/.cache/trivy \
+            -v "$RUNNER_TEMP/cloudcart-image.tar:/image.tar:ro" \
+            -v "$RUNNER_TEMP/security-reports:/reports" \
+            aquasec/trivy:0.77.0 \
+            image \
+            --input /image.tar \
+            --format cyclonedx \
+            --output /reports/image-sbom.cdx.json \
+            --timeout 10m
+
+          test -s \
+            "$RUNNER_TEMP/security-reports/image-sbom.cdx.json"
+
+          echo "PASS: CycloneDX SBOM generated"
+
+      - name: Evaluate image security quality gate
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - "$RUNNER_TEMP/security-reports" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from collections import Counter
+
+          directory = Path(sys.argv[1])
+
+          report = json.loads(
+              (directory / "image-vulnerabilities.json")
+              .read_text(encoding="utf-8")
+          )
+
+          results = report.get("Results")
+
+          if not isinstance(results, list) or not results:
+              raise RuntimeError("Invalid or empty Trivy results")
+
+          counts = Counter()
+
+          for result in results:
+              for vulnerability in result.get("Vulnerabilities") or []:
+                  severity = vulnerability.get("Severity", "UNKNOWN")
+                  counts[severity] += 1
+
+                  if severity in ("HIGH", "CRITICAL"):
+                      print(
+                          severity,
+                          vulnerability.get("VulnerabilityID"),
+                          vulnerability.get("PkgName"),
+                          vulnerability.get("InstalledVersion"),
+                          vulnerability.get("FixedVersion")
+                      )
+
+          sbom = json.loads(
+              (directory / "image-sbom.cdx.json")
+              .read_text(encoding="utf-8")
+          )
+
+          if sbom.get("bomFormat") != "CycloneDX":
+              raise RuntimeError("Invalid SBOM format")
+
+          if not sbom.get("specVersion"):
+              raise RuntimeError("Missing SBOM specification")
+
+          if not isinstance(sbom.get("components"), list):
+              raise RuntimeError("Invalid SBOM components")
+
+          if not sbom["components"]:
+              raise RuntimeError("Empty SBOM component inventory")
+
+          blocking = counts["HIGH"] + counts["CRITICAL"]
+
+          print("\n=== Container Security Summary ===")
+
+          for severity in (
+              "CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"
+          ):
+              print(f"{severity}: {counts[severity]}")
+
+          print("Total findings:", sum(counts.values()))
+          print("SBOM components:", len(sbom["components"]))
+          print("Blocking findings:", blocking)
+
+          if blocking:
+              print("FAIL: Image Security Quality Gate")
+              sys.exit(1)
+
+          print("PASS: Image Security Quality Gate")
+          PY
+
+      - name: Generate security report checksums
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPORT_DIR="$RUNNER_TEMP/security-reports"
+
+          if [ -d "$REPORT_DIR" ]; then
+            cd "$REPORT_DIR"
+
+            find . -maxdepth 1 -type f \
+              ! -name SHA256SUMS -print0 |
+              sort -z |
+              xargs -0 -r sha256sum > SHA256SUMS
+
+            if [ -s SHA256SUMS ]; then
+              sha256sum -c SHA256SUMS
+            fi
+          fi
+
+      - name: Upload container security reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloudcart-${{ matrix.component }}-image-security
+          path: ${{ runner.temp }}/security-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Clean up temporary image archive
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/cloudcart-image.tar"
+
+          echo "PASS: Temporary image archive removed"

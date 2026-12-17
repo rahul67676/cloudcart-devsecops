@@ -1,0 +1,56 @@
+{
+  "status": "pending-review",
+  "risk_acceptance": "not-approved",
+  "findings": [
+    {
+      "check_id": "CKV2_AWS_11",
+      "resource": "module.vpc.aws_vpc.this",
+      "file_path": "/modules/vpc/main.tf"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "resource": "module.vpc.aws_security_group.alb",
+      "file_path": "/modules/vpc/security-groups.tf"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "resource": "module.vpc.aws_security_group.application",
+      "file_path": "/modules/vpc/security-groups.tf"
+    },
+    {
+      "check_id": "CKV2_AWS_5",
+      "resource": "module.vpc.aws_security_group.database",
+      "file_path": "/modules/vpc/security-groups.tf"
+    },
+    {
+      "check_id": "CKV2_AWS_61",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf"
+    },
+    {
+      "check_id": "CKV2_AWS_62",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_144",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_145",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_18",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_260",
+      "resource": "module.vpc.aws_vpc_security_group_ingress_rule.alb_http",
+      "file_path": "/modules/vpc/security-groups.tf"
+    }
+  ]
+}
