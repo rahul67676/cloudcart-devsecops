@@ -730,6 +730,9 @@ jobs:
               local OUTPUT_FILE="$2"
               local RESPONSE_FILE="${OUTPUT_FILE}.response.json"
               local ACTUAL_DIGEST
+              local ENTRY_COUNT
+
+              echo "Retrieving $COMPONENT manifest: $REQUESTED_DIGEST"
 
               aws ecr batch-get-image \
                 --repository-name "$REPOSITORY" \
@@ -737,19 +740,44 @@ jobs:
                 --output json \
                 > "$RESPONSE_FILE"
 
-              jq -e --arg digest "$REQUESTED_DIGEST" '
+              if ! jq -e --arg digest "$REQUESTED_DIGEST" '
+                ((.failures | type) == "array") and
                 (.failures | length == 0) and
-                (.images | length == 1) and
-                (.images[0].imageId.imageDigest == $digest) and
-                (.images[0].imageManifest | type == "string")
+                ((.images | type) == "array") and
+                (.images | length >= 1) and
+                all(.images[];
+                  (.imageId.imageDigest == $digest) and
+                  ((.imageManifest | type) == "string") and
+                  (.imageManifest | length > 0)
+                ) and
+                ([.images[].imageManifest] | unique | length == 1)
               ' "$RESPONSE_FILE" >/dev/null
+              then
+                echo "FAIL: $COMPONENT invalid or inconsistent ECR manifest response"
+                jq '{
+                  failures,
+                  image_count: (.images | length),
+                  image_ids: [.images[]?.imageId]
+                }' "$RESPONSE_FILE"
+                return 1
+              fi
+
+              ENTRY_COUNT="$(jq -er '.images | length' "$RESPONSE_FILE")"
+
+              echo "Validated matching manifest entries: $ENTRY_COUNT"
 
               jq -ej '.images[0].imageManifest' \
                 "$RESPONSE_FILE" > "$OUTPUT_FILE"
 
               ACTUAL_DIGEST="sha256:$(sha256sum "$OUTPUT_FILE" | awk '{print $1}')"
 
-              test "$ACTUAL_DIGEST" = "$REQUESTED_DIGEST"
+              if [ "$ACTUAL_DIGEST" != "$REQUESTED_DIGEST" ]
+              then
+                echo "FAIL: $COMPONENT registry manifest digest mismatch"
+                echo "Expected: $REQUESTED_DIGEST"
+                echo "Actual:   $ACTUAL_DIGEST"
+                return 1
+              fi
 
               echo "PASS: Registry manifest digest verified: $REQUESTED_DIGEST"
             }
