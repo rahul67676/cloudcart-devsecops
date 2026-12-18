@@ -1,11 +1,15 @@
-FROM node:24-alpine
+FROM node:24-alpine3.25
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Apply operating system security updates
-RUN apk upgrade --no-cache
+# Apply OS security updates and enforce patched BusyBox versions
+RUN apk upgrade --no-cache \
+    && apk add --no-cache \
+        'busybox>=1.38.0-r13' \
+        'busybox-binsh>=1.38.0-r13' \
+        'ssl_client>=1.38.0-r13'
 
 COPY package.json package-lock.json ./
 

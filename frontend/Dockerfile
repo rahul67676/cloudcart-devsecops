@@ -1,5 +1,5 @@
 # Stage 1: Build React application
-FROM node:24-alpine AS builder
+FROM node:24-alpine3.25 AS builder
 
 WORKDIR /app
 
@@ -20,8 +20,18 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 # Temporarily elevate privileges for package maintenance
 USER root
 
-# Apply security updates and remove unused dynamic modules
+# Verify expected Alpine branch before applying branch-specific fixes
+RUN case "$(cat /etc/alpine-release)" in \
+        3.24.*) ;; \
+        *) echo "Unexpected Alpine release branch"; exit 1 ;; \
+    esac
+
+# Apply OS security updates and enforce patched BusyBox versions
 RUN apk upgrade --no-cache \
+    && apk add --no-cache \
+        'busybox>=1.37.0-r35' \
+        'busybox-binsh>=1.37.0-r35' \
+        'ssl_client>=1.37.0-r35' \
     && apk del --no-cache \
         nginx-module-geoip \
         nginx-module-image-filter \
@@ -33,10 +43,9 @@ RUN apk upgrade --no-cache \
 # Copy application configuration after package maintenance
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Copy production application artifacts after package maintenance
+# Copy production application artifacts
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Verify application artifacts are present
 RUN test -s /usr/share/nginx/html/index.html
 
 # Restore non-root runtime user

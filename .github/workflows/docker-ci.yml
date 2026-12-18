@@ -279,6 +279,53 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+      - name: Prepare verified publishing artifact
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/publishing-artifact"
+
+          cp "$RUNNER_TEMP/cloudcart-image.tar" \
+            "$RUNNER_TEMP/publishing-artifact/image.tar"
+
+          cp "$RUNNER_TEMP/security-reports/image-id.txt" \
+            "$RUNNER_TEMP/publishing-artifact/image-id.txt"
+
+          cp "$RUNNER_TEMP/security-reports/image-vulnerabilities.json" \
+            "$RUNNER_TEMP/publishing-artifact/image-vulnerabilities.json"
+
+          cp "$RUNNER_TEMP/security-reports/image-sbom.cdx.json" \
+            "$RUNNER_TEMP/publishing-artifact/image-sbom.cdx.json"
+
+          printf '%s\n' "$GITHUB_SHA" \
+            > "$RUNNER_TEMP/publishing-artifact/commit-sha.txt"
+
+          cd "$RUNNER_TEMP/publishing-artifact"
+
+          sha256sum \
+            image.tar \
+            image-id.txt \
+            image-vulnerabilities.json \
+            image-sbom.cdx.json \
+            commit-sha.txt \
+            > SHA256SUMS
+
+          sha256sum -c SHA256SUMS
+
+          echo "PASS: Verified publishing artifact prepared"
+
+      - name: Upload verified publishing artifact
+        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudcart-publish-${{ matrix.component }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publishing-artifact/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Clean up temporary image archive
         if: always()
         shell: bash
@@ -286,3 +333,506 @@ jobs:
           rm -f "$RUNNER_TEMP/cloudcart-image.tar"
 
           echo "PASS: Temporary image archive removed"
+
+  ecr-publish:
+    name: Publish Verified Images to Amazon ECR
+    needs: docker-build
+
+    if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_ECR_ROLE_ARN: ${{ vars.AWS_ECR_ROLE_ARN }}
+      ECR_BACKEND_REPOSITORY: ${{ vars.ECR_BACKEND_REPOSITORY }}
+      ECR_FRONTEND_REPOSITORY: ${{ vars.ECR_FRONTEND_REPOSITORY }}
+      AWS_PAGER: ""
+
+    steps:
+      - name: Validate publishing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$AWS_REGION" = "us-east-1"
+          test "$AWS_ACCOUNT_ID" = "632906997175"
+
+          test "$AWS_ECR_ROLE_ARN" = \
+            "arn:aws:iam::${AWS_ACCOUNT_ID}:role/cloudcart-github-ecr-role"
+
+          test "$ECR_BACKEND_REPOSITORY" = "cloudcart/backend"
+          test "$ECR_FRONTEND_REPOSITORY" = "cloudcart/frontend"
+
+          REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+          RELEASE_TAG="sha-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          echo "REGISTRY=$REGISTRY" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+
+          mkdir -p "$RUNNER_TEMP/ecr-evidence"
+
+          echo "Registry: $REGISTRY"
+          echo "Release tag: $RELEASE_TAG"
+          echo "PASS: Publishing configuration verified"
+
+      - name: Download verified backend artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cloudcart-publish-backend-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publish/backend
+
+      - name: Download verified frontend artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: cloudcart-publish-frontend-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publish/frontend
+
+      - name: Verify and restore scanned Docker images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for COMPONENT in backend frontend
+          do
+            DIRECTORY="$RUNNER_TEMP/publish/$COMPONENT"
+
+            (
+              cd "$DIRECTORY"
+
+              sha256sum -c SHA256SUMS
+
+              test "$(cat commit-sha.txt)" = "$GITHUB_SHA"
+
+              python3 - <<'CHECK'
+          import json
+          from pathlib import Path
+
+          report = json.loads(
+              Path("image-vulnerabilities.json").read_text()
+          )
+
+          results = report.get("Results")
+
+          if not isinstance(results, list) or not results:
+              raise SystemExit("FAIL: Invalid Trivy results")
+
+          blocked = []
+
+          for result in results:
+              for vulnerability in result.get("Vulnerabilities") or []:
+                  if vulnerability.get("Severity") in ("HIGH", "CRITICAL"):
+                      blocked.append(vulnerability)
+
+          if blocked:
+              raise SystemExit(
+                  f"FAIL: {len(blocked)} blocking vulnerabilities"
+              )
+
+          sbom = json.loads(
+              Path("image-sbom.cdx.json").read_text()
+          )
+
+          if sbom.get("bomFormat") != "CycloneDX":
+              raise SystemExit("FAIL: Invalid SBOM format")
+
+          print("PASS: Security evidence verified")
+          CHECK
+
+              docker load -i image.tar
+
+              EXPECTED_ID="$(cat image-id.txt)"
+
+              ACTUAL_ID="$(docker image inspect \
+                "cloudcart-${COMPONENT}:ci" \
+                --format '{{.Id}}')"
+
+              test "$EXPECTED_ID" = "$ACTUAL_ID"
+
+              printf '%s\n' "$ACTUAL_ID" \
+                > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-local-image-id.txt"
+
+              echo "PASS: $COMPONENT exact scanned image restored"
+            )
+          done
+
+      - name: Authenticate to AWS using GitHub OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          OIDC_TOKEN="$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" \
+            | jq -er '.value')"
+
+          echo "::add-mask::$OIDC_TOKEN"
+
+          TOKEN_FILE="$(mktemp)"
+
+          chmod 600 "$TOKEN_FILE"
+
+          trap 'rm -f "$TOKEN_FILE"' EXIT
+
+          printf '%s' "$OIDC_TOKEN" > "$TOKEN_FILE"
+
+          unset OIDC_TOKEN
+
+          CREDENTIALS="$(aws sts assume-role-with-web-identity \
+            --region "$AWS_REGION" \
+            --role-arn "$AWS_ECR_ROLE_ARN" \
+            --role-session-name "cloudcart-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --web-identity-token "file://$TOKEN_FILE" \
+            --duration-seconds 3600 \
+            --output json)"
+
+          ACCESS_KEY="$(jq -er '.Credentials.AccessKeyId' <<< "$CREDENTIALS")"
+
+          SECRET_KEY="$(jq -er '.Credentials.SecretAccessKey' <<< "$CREDENTIALS")"
+
+          SESSION_TOKEN="$(jq -er '.Credentials.SessionToken' <<< "$CREDENTIALS")"
+
+          echo "::add-mask::$ACCESS_KEY"
+          echo "::add-mask::$SECRET_KEY"
+          echo "::add-mask::$SESSION_TOKEN"
+
+          {
+            echo "AWS_ACCESS_KEY_ID=$ACCESS_KEY"
+            echo "AWS_SECRET_ACCESS_KEY=$SECRET_KEY"
+            echo "AWS_SESSION_TOKEN=$SESSION_TOKEN"
+            echo "AWS_DEFAULT_REGION=$AWS_REGION"
+          } >> "$GITHUB_ENV"
+
+          unset CREDENTIALS ACCESS_KEY SECRET_KEY SESSION_TOKEN
+
+          echo "PASS: Temporary AWS credentials obtained"
+
+      - name: Verify AWS identity and ECR security settings
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ACCOUNT="$(aws sts get-caller-identity \
+            --query Account --output text)"
+
+          ARN="$(aws sts get-caller-identity \
+            --query Arn --output text)"
+
+          test "$ACCOUNT" = "$AWS_ACCOUNT_ID"
+
+          case "$ARN" in
+            "arn:aws:sts::${AWS_ACCOUNT_ID}:assumed-role/cloudcart-github-ecr-role/"*)
+              echo "PASS: Expected IAM publishing role assumed"
+              ;;
+            *)
+              echo "FAIL: Unexpected AWS identity"
+              exit 1
+              ;;
+          esac
+
+          aws sts get-caller-identity \
+            --output json \
+            > "$RUNNER_TEMP/ecr-evidence/aws-identity.json"
+
+          aws ecr get-registry-scanning-configuration \
+            --output json \
+            > "$RUNNER_TEMP/ecr-evidence/registry-scanning.json"
+
+          jq -e \
+            '.scanningConfiguration.scanType == "BASIC"' \
+            "$RUNNER_TEMP/ecr-evidence/registry-scanning.json"
+
+          aws ecr describe-repositories \
+            --repository-names \
+              "$ECR_BACKEND_REPOSITORY" \
+              "$ECR_FRONTEND_REPOSITORY" \
+            --output json \
+            > "$RUNNER_TEMP/ecr-evidence/repositories.json"
+
+          jq -e '
+            (.repositories | length == 2) and
+            all(.repositories[];
+              .imageTagMutability == "IMMUTABLE" and
+              .imageScanningConfiguration.scanOnPush == true
+            )
+          ' "$RUNNER_TEMP/ecr-evidence/repositories.json"
+
+          echo "PASS: ECR security settings verified"
+
+      - name: Authenticate Docker to Amazon ECR
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          export DOCKER_CONFIG="$RUNNER_TEMP/ecr-docker-config"
+
+          mkdir -p "$DOCKER_CONFIG"
+
+          chmod 700 "$DOCKER_CONFIG"
+
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+
+          aws ecr get-login-password \
+            --region "$AWS_REGION" \
+            | docker login \
+                --username AWS \
+                --password-stdin "$REGISTRY"
+
+          echo "PASS: Docker authenticated to ECR"
+
+      - name: Publish exact scanned images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for COMPONENT in backend frontend
+          do
+            if [ "$COMPONENT" = "backend" ]; then
+              REPOSITORY="$ECR_BACKEND_REPOSITORY"
+            else
+              REPOSITORY="$ECR_FRONTEND_REPOSITORY"
+            fi
+
+            SOURCE="cloudcart-${COMPONENT}:ci"
+
+            TARGET="${REGISTRY}/${REPOSITORY}:${RELEASE_TAG}"
+
+            docker tag "$SOURCE" "$TARGET"
+
+            test "$(docker image inspect "$SOURCE" --format '{{.Id}}')" = \
+                 "$(docker image inspect "$TARGET" --format '{{.Id}}')"
+
+            docker push "$TARGET" \
+              | tee "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-push.log"
+
+            DIGEST="$(aws ecr describe-images \
+              --repository-name "$REPOSITORY" \
+              --image-ids imageTag="$RELEASE_TAG" \
+              --query 'imageDetails[0].imageDigest' \
+              --output text)"
+
+            [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+            docker image inspect "$TARGET" \
+              --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+              | grep -Fx "${REGISTRY}/${REPOSITORY}@${DIGEST}"
+
+            printf '%s\n' "$DIGEST" \
+              > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-digest.txt"
+
+            printf '%s\n' "${REGISTRY}/${REPOSITORY}@${DIGEST}" \
+              > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-image-uri.txt"
+
+            echo "PASS: $COMPONENT image published and digest verified"
+          done
+
+      - name: Evaluate Amazon ECR vulnerability security gate
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for COMPONENT in backend frontend
+          do
+            if [ "$COMPONENT" = "backend" ]; then
+              REPOSITORY="$ECR_BACKEND_REPOSITORY"
+            else
+              REPOSITORY="$ECR_FRONTEND_REPOSITORY"
+            fi
+
+            DIGEST="$(cat \
+              "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-digest.txt")"
+
+            MANIFEST="$RUNNER_TEMP/ecr-evidence/${COMPONENT}-manifest.json"
+
+            aws ecr batch-get-image \
+              --repository-name "$REPOSITORY" \
+              --image-ids imageDigest="$DIGEST" \
+              --output json \
+              | jq -er '.images[0].imageManifest' \
+              > "$MANIFEST"
+
+            RUNTIME_DIGEST="$DIGEST"
+
+            if jq -e 'has("manifests")' "$MANIFEST" >/dev/null
+            then
+              RUNTIME_DIGEST="$(jq -er '
+                [
+                  .manifests[] |
+                  select(
+                    .platform.os == "linux" and
+                    .platform.architecture == "amd64"
+                  )
+                ] |
+                if length == 1
+                then .[0].digest
+                else error("Expected one Linux AMD64 manifest")
+                end
+              ' "$MANIFEST")"
+            fi
+
+            [[ "$RUNTIME_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+            printf '%s\n' "$RUNTIME_DIGEST" \
+              > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-runtime-digest.txt"
+
+            REPORT="$RUNNER_TEMP/ecr-evidence/${COMPONENT}-ecr-scan.json"
+
+            COMPLETE=0
+
+            for ATTEMPT in $(seq 1 30)
+            do
+              echo "$COMPONENT scan attempt: $ATTEMPT/30"
+
+              if aws ecr describe-image-scan-findings \
+                --repository-name "$REPOSITORY" \
+                --image-id imageDigest="$RUNTIME_DIGEST" \
+                --output json \
+                > "$REPORT" 2>"$REPORT.error"
+              then
+                STATUS="$(jq -er '.imageScanStatus.status' "$REPORT")"
+
+                echo "ECR scan status: $STATUS"
+
+                case "$STATUS" in
+                  COMPLETE)
+                    COMPLETE=1
+                    break
+                    ;;
+                  IN_PROGRESS|PENDING)
+                    ;;
+                  *)
+                    echo "FAIL: Unexpected scan status: $STATUS"
+                    exit 1
+                    ;;
+                esac
+              else
+                if ! grep -q 'ScanNotFoundException' "$REPORT.error"
+                then
+                  cat "$REPORT.error"
+                  exit 1
+                fi
+              fi
+
+              sleep 15
+            done
+
+            test "$COMPLETE" -eq 1
+
+            jq -e '
+              .imageScanStatus.status == "COMPLETE" and
+              (.imageScanFindings | type == "object") and
+              (.imageScanFindings.imageScanCompletedAt != null) and
+              ((.imageScanFindings.findingSeverityCounts.CRITICAL // 0) == 0) and
+              ((.imageScanFindings.findingSeverityCounts.HIGH // 0) == 0)
+            ' "$REPORT"
+
+            jq '.imageScanFindings.findingSeverityCounts' "$REPORT"
+
+            echo "PASS: $COMPONENT ECR security gate"
+          done
+
+          echo "PASS: Both published images passed ECR security verification"
+
+      - name: Generate verified release summary
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BACKEND_URI="$(cat "$RUNNER_TEMP/ecr-evidence/backend-image-uri.txt")"
+
+          FRONTEND_URI="$(cat "$RUNNER_TEMP/ecr-evidence/frontend-image-uri.txt")"
+
+          jq -n \
+            --arg commit "$GITHUB_SHA" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg tag "$RELEASE_TAG" \
+            --arg backend "$BACKEND_URI" \
+            --arg frontend "$FRONTEND_URI" \
+            '{
+              commit: $commit,
+              workflow_run: $run,
+              workflow_attempt: $attempt,
+              release_tag: $tag,
+              backend_image: $backend,
+              frontend_image: $frontend,
+              security_gate: "PASSED"
+            }' > "$RUNNER_TEMP/ecr-evidence/release.json"
+
+          cat "$RUNNER_TEMP/ecr-evidence/release.json"
+
+          {
+            echo "## CloudCart verified ECR release"
+            echo ""
+            echo "Release tag: \`$RELEASE_TAG\`"
+            echo ""
+            echo "Backend: \`$BACKEND_URI\`"
+            echo ""
+            echo "Frontend: \`$FRONTEND_URI\`"
+            echo ""
+            echo "Trivy security gate: PASSED"
+            echo ""
+            echo "ECR security gate: PASSED"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate ECR evidence checksums
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/ecr-evidence"
+
+          cd "$RUNNER_TEMP/ecr-evidence"
+
+          find . -maxdepth 1 -type f \
+            ! -name SHA256SUMS \
+            -print0 \
+            | sort -z \
+            | xargs -0 -r sha256sum \
+            > SHA256SUMS
+
+          if [ -s SHA256SUMS ]; then
+            sha256sum -c SHA256SUMS
+          fi
+
+      - name: Upload ECR publishing evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudcart-ecr-evidence-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ecr-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Clean up temporary publishing resources
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${REGISTRY:-}" ] &&
+             [ -n "${DOCKER_CONFIG:-}" ]; then
+            docker logout "$REGISTRY" || true
+          fi
+
+          rm -rf \
+            "$RUNNER_TEMP/ecr-docker-config" \
+            "$RUNNER_TEMP/publish"
+
+          {
+            echo "AWS_ACCESS_KEY_ID="
+            echo "AWS_SECRET_ACCESS_KEY="
+            echo "AWS_SESSION_TOKEN="
+          } >> "$GITHUB_ENV"
+
+          echo "PASS: Temporary publishing resources cleaned"
