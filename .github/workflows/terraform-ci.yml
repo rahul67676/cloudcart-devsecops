@@ -68,6 +68,30 @@ jobs:
 
           echo "PASS: All four VPC tests executed successfully"
 
+      - name: Initialize RDS module
+        working-directory: infrastructure/terraform/modules/rds
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate RDS module
+        working-directory: infrastructure/terraform/modules/rds
+        run: terraform validate -no-color
+
+      - name: Run RDS mock provider tests
+        working-directory: infrastructure/terraform/modules/rds
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/rds-tests.log"
+
+          if ! grep -Fq "Success! 5 passed, 0 failed." \
+            "$RUNNER_TEMP/rds-tests.log"; then
+            echo "FAIL: Expected five successful RDS tests"
+            exit 1
+          fi
+
+          echo "PASS: All five RDS tests executed successfully"
+
       - name: Initialize development environment
         working-directory: infrastructure/terraform/environments/dev
         run: terraform init -backend=false -input=false -lockfile=readonly
@@ -75,6 +99,61 @@ jobs:
       - name: Validate development environment
         working-directory: infrastructure/terraform/environments/dev
         run: terraform validate -no-color
+
+      - name: Run isolated development RDS tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/cloudcart-rds-XXXXXX")"
+
+          trap 'rm -rf -- "$TEST_ROOT"' EXIT
+
+          SOURCE="$GITHUB_WORKSPACE/infrastructure/terraform"
+
+          mkdir -p "$TEST_ROOT/modules"
+          mkdir -p "$TEST_ROOT/environments/dev/tests"
+
+          for MODULE in vpc ecr rds; do
+            mkdir -p "$TEST_ROOT/modules/$MODULE"
+
+            cp "$SOURCE/modules/$MODULE/"*.tf \
+              "$TEST_ROOT/modules/$MODULE/"
+          done
+
+          for FILE in "$SOURCE/environments/dev/"*.tf; do
+            if [ "$(basename "$FILE")" = "backend.tf" ]; then
+              continue
+            fi
+
+            cp "$FILE" "$TEST_ROOT/environments/dev/"
+          done
+
+          cp "$SOURCE/environments/dev/.terraform.lock.hcl" \
+            "$TEST_ROOT/environments/dev/"
+
+          cp "$SOURCE/environments/dev/tests/rds.tftest.hcl" \
+            "$TEST_ROOT/environments/dev/tests/"
+
+          test ! -e "$TEST_ROOT/environments/dev/backend.tf"
+
+          echo "PASS: Remote backend excluded"
+
+          cd "$TEST_ROOT/environments/dev"
+
+          terraform init -backend=false -input=false -lockfile=readonly
+
+          terraform validate -no-color
+
+          terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/rds-root-tests.log"
+
+          if ! grep -Fq "Success! 2 passed, 0 failed." \
+            "$RUNNER_TEMP/rds-root-tests.log"; then
+            echo "FAIL: Expected two successful development RDS tests"
+            exit 1
+          fi
+
+          echo "PASS: Both development RDS tests executed successfully"
 
       - name: Initialize remote state bootstrap
         working-directory: infrastructure/terraform/bootstrap/remote-state
@@ -96,6 +175,10 @@ jobs:
           echo "VPC module validation: PASSED"
           echo "VPC mock tests: 4/4 PASSED"
           echo "Development validation: PASSED"
+          echo "RDS module validation: PASSED"
+          echo "RDS module mock tests: 5/5 PASSED"
+          echo "Development RDS mock tests: 2/2 PASSED"
+          echo "Total Terraform mock tests: 11/11 PASSED"
           echo "Bootstrap validation: PASSED"
           echo "No AWS resources provisioned"
 
@@ -104,6 +187,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cloudcart-terraform-reports
-          path: ${{ runner.temp }}/vpc-tests.log
+          path: |
+            ${{ runner.temp }}/vpc-tests.log
+            ${{ runner.temp }}/rds-tests.log
+            ${{ runner.temp }}/rds-root-tests.log
           retention-days: 7
           if-no-files-found: warn

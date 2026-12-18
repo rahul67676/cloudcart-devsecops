@@ -61,25 +61,73 @@
       "check_id": "CKV_AWS_136",
       "resource": "module.ecr.aws_ecr_repository.this[\"cloudcart/frontend\"]",
       "file_path": "/modules/ecr/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_118",
+      "resource": "module.rds.aws_db_instance.this",
+      "file_path": "/modules/rds/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_157",
+      "resource": "module.rds.aws_db_instance.this",
+      "file_path": "/modules/rds/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_354",
+      "resource": "module.rds.aws_db_instance.this",
+      "file_path": "/modules/rds/main.tf"
     }
   ],
-  "development_exceptions": {
-    "exception_id": "CLOUDCART-SEC-001",
-    "approved_on": "2026-12-18",
-    "approved_by": "CloudCart project owner",
-    "scope": "development-only",
-    "status": "approved-development-exception",
-    "check_id": "CKV_AWS_136",
-    "resources": [
-      "module.ecr.aws_ecr_repository.this[\"cloudcart/backend\"]",
-      "module.ecr.aws_ecr_repository.this[\"cloudcart/frontend\"]"
-    ],
-    "current_encryption": "AES256",
-    "production_encryption_required": "KMS",
-    "remediation_status": "open",
-    "production_approval": "not-approved",
-    "review_date": "2026-12-25",
-    "justification": "Preserve existing encrypted development repositories and images without destructive repository replacement. Production repositories must use KMS encryption.",
-    "documentation": "docs/security-exceptions.md"
-  }
+  "development_exceptions": [
+    {
+      "exception_id": "CLOUDCART-SEC-001",
+      "approved_on": "2026-12-18",
+      "approved_by": "CloudCart project owner",
+      "scope": "development-only",
+      "status": "approved-development-exception",
+      "check_id": "CKV_AWS_136",
+      "resources": [
+        "module.ecr.aws_ecr_repository.this[\"cloudcart/backend\"]",
+        "module.ecr.aws_ecr_repository.this[\"cloudcart/frontend\"]"
+      ],
+      "current_encryption": "AES256",
+      "production_encryption_required": "KMS",
+      "remediation_status": "open",
+      "production_approval": "not-approved",
+      "review_date": "2026-12-25",
+      "justification": "Preserve existing encrypted development repositories and images without destructive repository replacement. Production repositories must use KMS encryption.",
+      "documentation": "docs/security-exceptions.md"
+    },
+    {
+      "exception_id": "CLOUDCART-SEC-002",
+      "approved_on": "2026-12-18",
+      "approved_by": "CloudCart project owner",
+      "scope": "development-only",
+      "status": "approved-development-exception",
+      "findings": [
+        {
+          "check_id": "CKV_AWS_118",
+          "resource": "module.rds.aws_db_instance.this",
+          "file_path": "/modules/rds/main.tf",
+          "justification": "Enhanced Monitoring deferred for short-lived development infrastructure."
+        },
+        {
+          "check_id": "CKV_AWS_157",
+          "resource": "module.rds.aws_db_instance.this",
+          "file_path": "/modules/rds/main.tf",
+          "justification": "Single-AZ selected for cost-optimized development infrastructure."
+        },
+        {
+          "check_id": "CKV_AWS_354",
+          "resource": "module.rds.aws_db_instance.this",
+          "file_path": "/modules/rds/main.tf",
+          "justification": "Customer-managed Performance Insights KMS encryption deferred for development."
+        }
+      ],
+      "remediation_status": "open",
+      "production_approval": "not-approved",
+      "review_date": "2026-12-25",
+      "documentation": "docs/security-exceptions.md"
+    }
+  ]
 }
