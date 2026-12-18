@@ -106,17 +106,51 @@ jobs:
 
       - name: Initialize TFLint plugins
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
+          test -n "${GITHUB_TOKEN:-}"
+
           docker volume create cloudcart-tflint-plugins
 
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/data:ro" \
-            -v cloudcart-tflint-plugins:/root/.tflint.d/plugins \
-            -w /data/infrastructure/terraform \
-            ghcr.io/terraform-linters/tflint@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc \
-            --init
+          MAX_ATTEMPTS=3
+          INITIALIZED=false
+
+          for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS")
+          do
+            echo "TFLint initialization attempt $ATTEMPT/$MAX_ATTEMPTS"
+
+            if docker run --rm \
+              -e GITHUB_TOKEN \
+              -v "$GITHUB_WORKSPACE:/data:ro" \
+              -v cloudcart-tflint-plugins:/root/.tflint.d/plugins \
+              -w /data/infrastructure/terraform \
+              ghcr.io/terraform-linters/tflint@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc \
+              --init
+            then
+              INITIALIZED=true
+              break
+            fi
+
+            if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]
+            then
+              DELAY=$((15 * 2 ** (ATTEMPT - 1)))
+
+              echo "Initialization failed; retrying in ${DELAY}s"
+
+              sleep "$DELAY"
+            fi
+          done
+
+          if [ "$INITIALIZED" != "true" ]
+          then
+            echo "FAIL: TFLint plugin initialization exhausted all attempts"
+            exit 1
+          fi
+
+          echo "PASS: TFLint plugins initialized"
 
       - name: Run recursive TFLint validation
         shell: bash

@@ -446,6 +446,76 @@ jobs:
           print("PASS: Security evidence verified")
           CHECK
 
+              python3 - "$COMPONENT" <<'CONFIG'
+          import hashlib
+          import json
+          import os
+          import sys
+          import tarfile
+          from pathlib import Path
+
+          component = sys.argv[1]
+
+          expected_tag = f"cloudcart-{component}:ci"
+
+          with tarfile.open("image.tar", "r:*") as archive:
+
+              manifest_file = archive.extractfile("manifest.json")
+
+              if manifest_file is None:
+                  raise SystemExit("FAIL: Archive manifest missing")
+
+              manifests = json.load(manifest_file)
+
+              matches = [
+                  item for item in manifests
+                  if expected_tag in (item.get("RepoTags") or [])
+              ]
+
+              if len(matches) != 1:
+                  raise SystemExit(
+                      "FAIL: Expected exactly one matching archive image"
+                  )
+
+              config_path = matches[0]["Config"]
+
+              config_file = archive.extractfile(config_path)
+
+              if config_file is None:
+                  raise SystemExit("FAIL: Image configuration missing")
+
+              config_bytes = config_file.read()
+
+              config = json.loads(config_bytes)
+
+              if config.get("os") != "linux":
+                  raise SystemExit("FAIL: Unexpected image OS")
+
+              if config.get("architecture") != "amd64":
+                  raise SystemExit("FAIL: Unexpected image architecture")
+
+              diff_ids = config.get("rootfs", {}).get("diff_ids")
+
+              if not isinstance(diff_ids, list) or not diff_ids:
+                  raise SystemExit("FAIL: Invalid root filesystem metadata")
+
+              digest = (
+                  "sha256:"
+                  + hashlib.sha256(config_bytes).hexdigest()
+              )
+
+          evidence = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "ecr-evidence"
+              / f"{component}-local-config-digest.txt"
+          )
+
+          evidence.write_text(digest + "\n", encoding="utf-8")
+
+          print(f"Local configuration digest: {digest}")
+          print(f"PASS: {component} archive configuration verified")
+          CONFIG
+
               docker load -i image.tar
 
               EXPECTED_ID="$(cat image-id.txt)"
@@ -655,12 +725,36 @@ jobs:
 
             MANIFEST="$RUNNER_TEMP/ecr-evidence/${COMPONENT}-manifest.json"
 
-            aws ecr batch-get-image \
-              --repository-name "$REPOSITORY" \
-              --image-ids imageDigest="$DIGEST" \
-              --output json \
-              | jq -er '.images[0].imageManifest' \
-              > "$MANIFEST"
+            fetch_verified_manifest() {
+              local REQUESTED_DIGEST="$1"
+              local OUTPUT_FILE="$2"
+              local RESPONSE_FILE="${OUTPUT_FILE}.response.json"
+              local ACTUAL_DIGEST
+
+              aws ecr batch-get-image \
+                --repository-name "$REPOSITORY" \
+                --image-ids imageDigest="$REQUESTED_DIGEST" \
+                --output json \
+                > "$RESPONSE_FILE"
+
+              jq -e --arg digest "$REQUESTED_DIGEST" '
+                (.failures | length == 0) and
+                (.images | length == 1) and
+                (.images[0].imageId.imageDigest == $digest) and
+                (.images[0].imageManifest | type == "string")
+              ' "$RESPONSE_FILE" >/dev/null
+
+              jq -ej '.images[0].imageManifest' \
+                "$RESPONSE_FILE" > "$OUTPUT_FILE"
+
+              ACTUAL_DIGEST="sha256:$(sha256sum "$OUTPUT_FILE" | awk '{print $1}')"
+
+              test "$ACTUAL_DIGEST" = "$REQUESTED_DIGEST"
+
+              echo "PASS: Registry manifest digest verified: $REQUESTED_DIGEST"
+            }
+
+            fetch_verified_manifest "$DIGEST" "$MANIFEST"
 
             RUNTIME_DIGEST="$DIGEST"
 
@@ -685,6 +779,47 @@ jobs:
 
             printf '%s\n' "$RUNTIME_DIGEST" \
               > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-runtime-digest.txt"
+
+            RUNTIME_MANIFEST="$RUNNER_TEMP/ecr-evidence/${COMPONENT}-runtime-manifest.json"
+
+            if [ "$RUNTIME_DIGEST" = "$DIGEST" ]
+            then
+              cp "$MANIFEST" "$RUNTIME_MANIFEST"
+            else
+              fetch_verified_manifest \
+                "$RUNTIME_DIGEST" \
+                "$RUNTIME_MANIFEST"
+            fi
+
+            REMOTE_CONFIG_DIGEST="$(jq -er '
+              if .schemaVersion == 2 and
+                 (.config | type == "object") and
+                 (.layers | type == "array")
+              then .config.digest
+              else error("Invalid runtime image manifest")
+              end
+            ' "$RUNTIME_MANIFEST")"
+
+            [[ "$REMOTE_CONFIG_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+            LOCAL_CONFIG_DIGEST="$(cat \
+              "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-local-config-digest.txt")"
+
+            [[ "$LOCAL_CONFIG_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+            printf '%s\n' "$REMOTE_CONFIG_DIGEST" \
+              > "$RUNNER_TEMP/ecr-evidence/${COMPONENT}-remote-config-digest.txt"
+
+            echo "Local config digest:  $LOCAL_CONFIG_DIGEST"
+            echo "Remote config digest: $REMOTE_CONFIG_DIGEST"
+
+            if [ "$LOCAL_CONFIG_DIGEST" != "$REMOTE_CONFIG_DIGEST" ]
+            then
+              echo "FAIL: $COMPONENT image configuration digest mismatch"
+              exit 1
+            fi
+
+            echo "PASS: $COMPONENT remote image configuration matches scanned archive"
 
             REPORT="$RUNNER_TEMP/ecr-evidence/${COMPONENT}-ecr-scan.json"
 
@@ -767,6 +902,7 @@ jobs:
               release_tag: $tag,
               backend_image: $backend,
               frontend_image: $frontend,
+              image_identity_verification: "PASSED",
               security_gate: "PASSED"
             }' > "$RUNNER_TEMP/ecr-evidence/release.json"
 
@@ -783,6 +919,7 @@ jobs:
             echo ""
             echo "Trivy security gate: PASSED"
             echo ""
+            echo "Remote image identity verification: PASSED"
             echo "ECR security gate: PASSED"
           } >> "$GITHUB_STEP_SUMMARY"
 
