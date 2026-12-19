@@ -76,6 +76,21 @@
       "check_id": "CKV_AWS_354",
       "resource": "module.rds.aws_db_instance.this",
       "file_path": "/modules/rds/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_38",
+      "resource": "module.eks.aws_eks_cluster.this",
+      "file_path": "/modules/eks/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_39",
+      "resource": "module.eks.aws_eks_cluster.this",
+      "file_path": "/modules/eks/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_58",
+      "resource": "module.eks.aws_eks_cluster.this",
+      "file_path": "/modules/eks/main.tf"
     }
   ],
   "development_exceptions": [
@@ -126,6 +141,38 @@
       ],
       "remediation_status": "open",
       "production_approval": "not-approved",
+      "review_date": "2026-12-25",
+      "documentation": "docs/security-exceptions.md"
+    },
+    {
+      "exception_id": "CLOUDCART-SEC-003",
+      "approved_on": "2026-12-19",
+      "approved_by": "CloudCart project owner",
+      "scope": "development-only",
+      "status": "approved-development-exception",
+      "findings": [
+        {
+          "check_id": "CKV_AWS_38",
+          "resource": "module.eks.aws_eks_cluster.this",
+          "file_path": "/modules/eks/main.tf",
+          "justification": "Restricted IPv4 CIDRs are mandatory. Terraform validation rejects invalid CIDRs and unrestricted IPv4 /0 networks. Static scanner verification and effective live endpoint access remain pending."
+        },
+        {
+          "check_id": "CKV_AWS_39",
+          "resource": "module.eks.aws_eks_cluster.this",
+          "file_path": "/modules/eks/main.tf",
+          "justification": "Restricted public API access is retained for short-lived development administration from the project owner's workstation. Private endpoint access remains enabled."
+        },
+        {
+          "check_id": "CKV_AWS_58",
+          "resource": "module.eks.aws_eks_cluster.this",
+          "file_path": "/modules/eks/main.tf",
+          "justification": "Default AWS-owned envelope encryption is selected for an eligible EKS version. Version eligibility and encryption must be verified before live provisioning. Customer-managed KMS is deferred."
+        }
+      ],
+      "remediation_status": "open",
+      "production_approval": "not-approved",
+      "live_provisioning_approval": "not-approved",
       "review_date": "2026-12-25",
       "documentation": "docs/security-exceptions.md"
     }

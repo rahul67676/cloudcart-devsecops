@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudcart-frontend-deploy
+  namespace: cloudcart-dev
+  labels:
+    app: cloudcart-frontend-deploy
+    purpose: learning
+  annotations:
+    kubernetes.io/change-cause: "Initial release v1"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  minReadySeconds: 3
+  progressDeadlineSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: cloudcart-frontend-deploy
+  template:
+    metadata:
+      labels:
+        app: cloudcart-frontend-deploy
+        component: frontend
+        purpose: learning
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend
+          image: cloudcart-frontend:1.1.2-security
+          imagePullPolicy: Never
+          env:
+            - name: CLOUDCART_RELEASE
+              value: "v1"
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault

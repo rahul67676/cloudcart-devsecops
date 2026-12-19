@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudcart-config-demo
+  namespace: cloudcart-dev
+  labels:
+    purpose: learning
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudcart-config-demo
+  template:
+    metadata:
+      labels:
+        app: cloudcart-config-demo
+        purpose: learning
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend
+          image: cloudcart-frontend:1.1.2-security
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: cloudcart-app-config
+          env:
+            - name: APP_MODE
+              valueFrom:
+                configMapKeyRef:
+                  name: cloudcart-app-config
+                  key: APP_ENV
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cloudcart-demo-secret
+                  key: DB_PASSWORD
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /nginx-health
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 2
+          volumeMounts:
+            - name: app-config
+              mountPath: /etc/cloudcart/config
+              readOnly: true
+            - name: app-secret
+              mountPath: /etc/cloudcart/secrets
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: app-config
+          configMap:
+            name: cloudcart-app-config
+        - name: app-secret
+          secret:
+            secretName: cloudcart-demo-secret
+            defaultMode: 0444

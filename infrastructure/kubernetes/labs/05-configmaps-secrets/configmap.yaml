@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudcart-app-config
+  namespace: cloudcart-dev
+  labels:
+    purpose: learning
+data:
+  APP_NAME: "CloudCart"
+  APP_ENV: "development"
+  LOG_LEVEL: "info"
+  DB_HOST: "backend"

@@ -92,6 +92,30 @@ jobs:
 
           echo "PASS: All five RDS tests executed successfully"
 
+      - name: Initialize EKS module
+        working-directory: infrastructure/terraform/modules/eks
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate EKS module
+        working-directory: infrastructure/terraform/modules/eks
+        run: terraform validate -no-color
+
+      - name: Run EKS mock provider tests
+        working-directory: infrastructure/terraform/modules/eks
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/eks-tests.log"
+
+          if ! grep -Fq "Success! 7 passed, 0 failed." \
+            "$RUNNER_TEMP/eks-tests.log"; then
+            echo "FAIL: Expected seven successful EKS tests"
+            exit 1
+          fi
+
+          echo "PASS: All seven EKS tests executed successfully"
+
       - name: Initialize development environment
         working-directory: infrastructure/terraform/environments/dev
         run: terraform init -backend=false -input=false -lockfile=readonly
@@ -100,12 +124,12 @@ jobs:
         working-directory: infrastructure/terraform/environments/dev
         run: terraform validate -no-color
 
-      - name: Run isolated development RDS tests
+      - name: Run isolated development infrastructure tests
         shell: bash
         run: |
           set -euo pipefail
 
-          TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/cloudcart-rds-XXXXXX")"
+          TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/cloudcart-infrastructure-XXXXXX")"
 
           trap 'rm -rf -- "$TEST_ROOT"' EXIT
 
@@ -114,7 +138,7 @@ jobs:
           mkdir -p "$TEST_ROOT/modules"
           mkdir -p "$TEST_ROOT/environments/dev/tests"
 
-          for MODULE in vpc ecr rds; do
+          for MODULE in vpc ecr rds eks; do
             mkdir -p "$TEST_ROOT/modules/$MODULE"
 
             cp "$SOURCE/modules/$MODULE/"*.tf \
@@ -132,7 +156,7 @@ jobs:
           cp "$SOURCE/environments/dev/.terraform.lock.hcl" \
             "$TEST_ROOT/environments/dev/"
 
-          cp "$SOURCE/environments/dev/tests/rds.tftest.hcl" \
+          cp "$SOURCE/environments/dev/tests/"*.tftest.hcl \
             "$TEST_ROOT/environments/dev/tests/"
 
           test ! -e "$TEST_ROOT/environments/dev/backend.tf"
@@ -145,15 +169,15 @@ jobs:
 
           terraform validate -no-color
 
-          terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/rds-root-tests.log"
+          terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/dev-root-tests.log"
 
-          if ! grep -Fq "Success! 2 passed, 0 failed." \
-            "$RUNNER_TEMP/rds-root-tests.log"; then
-            echo "FAIL: Expected two successful development RDS tests"
+          if ! grep -Fq "Success! 7 passed, 0 failed." \
+            "$RUNNER_TEMP/dev-root-tests.log"; then
+            echo "FAIL: Expected seven successful development tests"
             exit 1
           fi
 
-          echo "PASS: Both development RDS tests executed successfully"
+          echo "PASS: All seven development tests executed successfully"
 
       - name: Initialize remote state bootstrap
         working-directory: infrastructure/terraform/bootstrap/remote-state
@@ -178,7 +202,10 @@ jobs:
           echo "RDS module validation: PASSED"
           echo "RDS module mock tests: 5/5 PASSED"
           echo "Development RDS mock tests: 2/2 PASSED"
-          echo "Total Terraform mock tests: 11/11 PASSED"
+          echo "EKS module validation: PASSED"
+          echo "EKS module mock tests: 7/7 PASSED"
+          echo "Development EKS mock tests: 5/5 PASSED"
+          echo "Total Terraform mock tests: 23/23 PASSED"
           echo "Bootstrap validation: PASSED"
           echo "No AWS resources provisioned"
 
@@ -190,6 +217,7 @@ jobs:
           path: |
             ${{ runner.temp }}/vpc-tests.log
             ${{ runner.temp }}/rds-tests.log
-            ${{ runner.temp }}/rds-root-tests.log
+            ${{ runner.temp }}/eks-tests.log
+            ${{ runner.temp }}/dev-root-tests.log
           retention-days: 7
           if-no-files-found: warn
