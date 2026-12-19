@@ -151,3 +151,111 @@ approval or formal overall risk acceptance.
 Review these exceptions on or before 2026-12-25.
 The current regression evaluator does not automatically
 enforce exception scope or expiry.
+
+## CLOUDCART-SEC-003 - EKS development exceptions
+
+- Approval date: 2026-12-19
+- Approved by: CloudCart project owner
+- Scope: Development only
+- Review date: 2026-12-25
+- Resource: `module.eks.aws_eks_cluster.this`
+- Configuration: `infrastructure/terraform/modules/eks/main.tf`
+- Exception status: Approved for development only
+- Remediation status: Open
+- Production approval: Not granted
+- Live provisioning approval: Not granted
+
+### Approved findings
+
+| Check ID | Development treatment |
+|---|---|
+| CKV_AWS_38 | Retain validated IPv4 CIDR restrictions and verify effective endpoint access |
+| CKV_AWS_39 | Retain restricted public API access for development administration |
+| CKV_AWS_58 | Use default AWS-owned envelope encryption for an eligible EKS version, subject to verification |
+
+### Business and technical justification
+
+The project owner approved these three development-only
+exceptions on 2026-12-19.
+
+The project uses short-lived development infrastructure
+with an overall AWS spending target of INR 500-1000.
+
+Restricted public API access supports administration
+from the project owner's workstation without requiring
+additional management infrastructure.
+
+Customer-managed KMS encryption is deferred pending
+production security and cost review.
+
+### Retained security controls
+
+- EKS provisioning disabled by default.
+- Private Kubernetes API endpoint enabled.
+- Explicit IPv4 public access CIDRs required.
+- Invalid CIDRs and unrestricted IPv4 /0 networks rejected.
+- Explicit worker connectivity readiness confirmation.
+- EKS API authentication mode.
+- All five control plane logging types enabled.
+- Dedicated cluster and worker IAM roles.
+- No managed node group SSH access configured.
+- Managed node group scaling limits validated.
+- Terraform mock provider tests.
+
+### Verification evidence
+
+- Seven EKS module mock tests passed.
+- Five development EKS integration tests passed.
+- Two development RDS regression tests passed.
+- Six additional CIDR expression checks passed.
+- Terraform formatting and validation passed.
+- Checkov reported 103 passed and 18 failed checks.
+- Three new EKS findings were detected.
+- Zero skipped checks and zero parsing errors.
+- No live EKS resources were provisioned.
+
+The CIDR finding has not been established as a confirmed
+false positive. Static validation does not establish
+effective deployed endpoint restrictions.
+
+### Mandatory pre-deployment review
+
+Before any live EKS provisioning:
+
+1. Verify the selected Kubernetes version and support status.
+2. Verify eligibility for default AWS-owned encryption.
+3. Review approved workstation public access CIDRs.
+4. Confirm worker node internet and AWS service connectivity.
+5. Review IAM permissions and cluster administrator access.
+6. Review dedicated CNI identity and log retention.
+7. Estimate deployment, operation and cleanup costs.
+8. Obtain explicit live provisioning approval.
+
+### Production requirements
+
+- Evaluate private-only Kubernetes API access.
+- Provide secure administrative network connectivity.
+- Configure customer-managed KMS encryption where required.
+- Review least-privilege access and workload identities.
+- Verify effective network and encryption controls.
+- Resolve or formally review all remaining security findings.
+- Obtain separate production security approval.
+
+### Cumulative security status
+
+- Total known open findings: 18.
+- Original unapproved findings: 10.
+- ECR development exception findings: 2.
+- RDS development exception findings: 3.
+- EKS development exception findings: 3.
+- Total development exception findings: 8.
+
+These exceptions do not disable Checkov policies.
+
+The current regression evaluator does not automatically
+enforce exception scope, approval metadata or expiry.
+
+Regression success is not infrastructure security approval,
+production approval or formal overall risk acceptance.
+
+Review CLOUDCART-SEC-003 on or before 2026-12-25.

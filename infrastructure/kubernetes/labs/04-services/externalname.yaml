@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-externalname
+  namespace: cloudcart-dev
+  labels:
+    purpose: learning
+spec:
+  type: ExternalName
+  externalName: frontend-clusterip.cloudcart-dev.svc.cluster.local

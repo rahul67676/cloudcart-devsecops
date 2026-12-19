@@ -1,0 +1,16 @@
+{
+  "kind": "ConfigMap",
+  "apiVersion": "v1",
+  "metadata": {
+    "name": "cloudcart-db-init",
+    "namespace": "cloudcart-dev",
+    "labels": {
+      "app.kubernetes.io/part-of": "cloudcart"
+    }
+  },
+  "data": {
+    "001_schema.sql": "BEGIN;\n\nCREATE TABLE products (\n    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    name VARCHAR(100) NOT NULL,\n    description TEXT,\n    price NUMERIC(10,2) NOT NULL CHECK (price > 0),\n    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),\n    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP\n);\n\nCREATE TABLE orders (\n    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    product_id INTEGER NOT NULL,\n    product_name VARCHAR(100) NOT NULL,\n    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 100),\n    total_price NUMERIC(12,2) NOT NULL CHECK (total_price > 0),\n    status VARCHAR(20) NOT NULL DEFAULT 'CREATED'\n        CHECK (\n            status IN (\n                'CREATED',\n                'CONFIRMED',\n                'SHIPPED',\n                'DELIVERED',\n                'CANCELLED'\n            )\n        ),\n    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\n    CONSTRAINT fk_orders_product\n        FOREIGN KEY (product_id)\n        REFERENCES products(id)\n        ON DELETE RESTRICT\n);\n\nCREATE INDEX idx_orders_product_id\nON orders(product_id);\n\nCOMMIT;",
+    "002_seed.sql": "BEGIN;\n\nINSERT INTO products (name, description, price, stock)\nVALUES\n    (\n        'Laptop',\n        'High-performance laptop for work and study',\n        55000.00,\n        20\n    ),\n    (\n        'Mobile',\n        'Smartphone with advanced features',\n        25000.00,\n        50\n    ),\n    (\n        'Headphones',\n        'Wireless headphones with clear audio',\n        2000.00,\n        100\n    ),\n    (\n        'Keyboard',\n        'Comfortable keyboard for everyday use',\n        1500.00,\n        75\n    );\n\nCOMMIT;",
+    "003_app_role.sh": "#!/usr/bin/env bash\n\nset -euo pipefail\n\n: \"${POSTGRES_USER:?POSTGRES_USER is required}\"\n: \"${POSTGRES_DB:?POSTGRES_DB is required}\"\n: \"${CLOUDCART_APP_PASSWORD:?Application password is required}\"\n\necho \"Starting CloudCart application role provisioning...\"\n\npsql \\\n    --username \"$POSTGRES_USER\" \\\n    --dbname \"$POSTGRES_DB\" \\\n    --set=ON_ERROR_STOP=1 <<'SQL'\n\n\\getenv app_password CLOUDCART_APP_PASSWORD\n\nBEGIN;\n\nCREATE ROLE cloudcart_app\n    WITH LOGIN\n    NOSUPERUSER\n    NOCREATEDB\n    NOCREATEROLE\n    NOREPLICATION\n    NOBYPASSRLS\n    PASSWORD :'app_password';\n\nGRANT CONNECT ON DATABASE :\"DBNAME\" TO cloudcart_app;\n\nGRANT USAGE ON SCHEMA public TO cloudcart_app;\n\nGRANT SELECT ON TABLE public.products TO cloudcart_app;\n\nGRANT UPDATE (stock)\nON TABLE public.products TO cloudcart_app;\n\nGRANT SELECT, INSERT\nON TABLE public.orders TO cloudcart_app;\n\nCOMMIT;\n\nSQL\n\necho \"CloudCart application role provisioning completed.\"\n"
+  }
+}

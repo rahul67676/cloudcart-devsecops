@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudcart-backend-config
+  namespace: cloudcart-dev
+  labels:
+    app.kubernetes.io/part-of: cloudcart
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: cloudcart
+  DB_USER: cloudcart_app
+  DB_POOL_MAX: "10"
+  DB_IDLE_TIMEOUT: "30000"
+  DB_CONNECTION_TIMEOUT: "5000"

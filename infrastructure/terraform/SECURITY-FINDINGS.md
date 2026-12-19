@@ -290,3 +290,90 @@ Date: 2026-12-15
 - AWS billing and budget configuration deferred.
 - Terraform CI/CD integration remains pending.
 - Production readiness is not approved.
+
+## Day 16 EKS Infrastructure Security Assessment
+
+Date: 2026-12-19
+
+### Checkov assessment
+
+| Verification | Result |
+|---|---|
+| Terraform source files scanned | 39 |
+| Passed checks | 103 |
+| Failed checks | 18 |
+| Skipped checks | 0 |
+| Parsing errors | 0 |
+| Previously known findings | 15 |
+| Newly detected EKS findings | 3 |
+| Initial regression gate | FAILED |
+
+### EKS findings
+
+| Check ID | Finding | Status |
+|---|---|---|
+| CKV_AWS_38 | Public API CIDR restriction not verified by scanner | Open - development exception approved |
+| CKV_AWS_39 | Public EKS API endpoint enabled | Open - development exception approved |
+| CKV_AWS_58 | Explicit customer-managed secrets encryption absent | Open - development exception approved |
+
+The project owner approved CLOUDCART-SEC-003 on
+2026-12-19 for development only, with review on
+2026-12-25.
+
+The regression baseline now records 18 known findings.
+Eight findings have documented development exceptions.
+The original ten infrastructure findings remain unapproved.
+
+No findings are claimed as remediated by this update.
+
+### Remaining limitations
+
+- Final Checkov regression verification pending.
+- GitHub Actions execution pending.
+- Live EKS version and encryption verification pending.
+- Worker node connectivity verification pending.
+- Dedicated CNI identity and log retention review pending.
+- Exception scope and expiry are not automatically enforced.
+- Infrastructure security approval remains incomplete.
+- Formal overall risk acceptance remains not approved.
+- Production approval remains not granted.
+- Live provisioning approval remains not granted.
+
+No EKS cluster, worker nodes, NAT gateway or KMS key
+was created during this assessment.
+
+### Final Day 16 Checkov Regression Verification
+
+Verification time: 2026-12-19 16:10:31 IST
+
+| Verification | Result |
+|---|---|
+| Terraform source files scanned | 39 |
+| Passed checks | 103 |
+| Failed checks | 18 |
+| Existing findings | 18 |
+| New findings | 0 |
+| Actual Checkov regression gate | PASS |
+| Simulated negative regression test | PASS |
+| Security evaluator integrity | Unchanged |
+| Infrastructure security workflow integrity | Unchanged |
+| Terraform formatting | PASS |
+
+The negative test introduced one simulated finding
+into a temporary report.
+
+The existing regression evaluator correctly rejected
+the simulated finding.
+
+The actual infrastructure report and security baseline
+were not modified by the negative test.
+
+All 18 actual security findings remain open.
+
+Infrastructure security approval remains not passed.
+Formal overall risk acceptance remains not approved.
+
+Production and live provisioning approval remain
+not granted.
+
+GitHub Actions execution remains pending.

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-clusterip
+  namespace: cloudcart-dev
+  labels:
+    purpose: learning
+spec:
+  type: ClusterIP
+  selector:
+    app: cloudcart-frontend-deploy
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http
