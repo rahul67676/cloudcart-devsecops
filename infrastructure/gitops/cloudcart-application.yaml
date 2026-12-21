@@ -6,11 +6,11 @@ metadata:
   labels:
     app.kubernetes.io/part-of: cloudcart
 spec:
-  project: default
+  project: cloudcart
 
   source:
     repoURL: https://github.com/rahul67676/cloudcart-devsecops.git
-    targetRevision: feature/day17-helm-gitops
+    targetRevision: main
     path: infrastructure/helm/cloudcart
     helm:
       valueFiles:
@@ -24,8 +24,6 @@ spec:
     automated:
       enabled: true
       prune: false
-      selfHeal: false
-    syncOptions:
-      - CreateNamespace=true
+      selfHeal: true
 
   revisionHistoryLimit: 10
