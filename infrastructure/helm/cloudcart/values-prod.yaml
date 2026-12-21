@@ -4,7 +4,7 @@
 
 frontend:
   replicas: 3
-  image: 632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/frontend@sha256:3bbac47474a865bd40b979df76c977a875a97d564f6245fb53ddcc48368bcb01
+  image: 632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/frontend@sha256:320a64ef84103f96dad2b08f486fe4b03886820aa00f7b40c636f878ca6a4040
   imagePullPolicy: IfNotPresent
 
 backend:

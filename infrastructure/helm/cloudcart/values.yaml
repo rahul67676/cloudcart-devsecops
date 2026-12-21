@@ -1,6 +1,6 @@
 frontend:
   replicas: 2
-  image: cloudcart-frontend:day17-265de4d
+  image: cloudcart-frontend:day17-171e217
   imagePullPolicy: Never
   resources:
     requests:
