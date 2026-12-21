@@ -1,0 +1,8 @@
+.git/
+.gitignore
+.env
+.env.*
+*.pem
+*.key
+*.tgz
+*.tmp

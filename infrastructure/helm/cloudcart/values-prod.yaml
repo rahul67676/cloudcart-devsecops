@@ -1,0 +1,17 @@
+# Illustrative production-oriented configuration.
+# Not approved for live deployment.
+# Database HA, storage and connectivity require review.
+
+frontend:
+  replicas: 3
+  image: 632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/frontend@sha256:3bbac47474a865bd40b979df76c977a875a97d564f6245fb53ddcc48368bcb01
+  imagePullPolicy: IfNotPresent
+
+backend:
+  replicas: 3
+  image: 632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/backend@sha256:3bed30647975b1e551f2c8993005523805ef9809f75a0dd8a918c228bf6a4677
+  imagePullPolicy: IfNotPresent
+
+database:
+  imagePullPolicy: IfNotPresent
+  storageSize: 20Gi

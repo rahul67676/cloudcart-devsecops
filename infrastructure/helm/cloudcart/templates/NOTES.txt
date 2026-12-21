@@ -1,0 +1,19 @@
+CloudCart release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Chart version: {{ .Chart.Version }}
+
+Check workloads:
+
+kubectl -n {{ .Release.Namespace }} get pods,svc,pvc
+
+Access the storefront locally:
+
+kubectl -n {{ .Release.Namespace }} port-forward svc/frontend 8081:80
+
+Open http://localhost:8081
+
+Database credentials must be provided through
+the existing Kubernetes Secret:
+{{ .Values.database.existingSecret }}
+
+This chart supports one CloudCart release per namespace.
