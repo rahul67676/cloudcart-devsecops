@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+<defs>
+<pattern id="keys" width="27" height="29" patternUnits="userSpaceOnUse">
+<rect x="2" y="2" width="23" height="24" rx="3" fill="#475569" stroke="#64748b"/>
+<rect x="7" y="7" width="6" height="2" rx="1" fill="#e2e8f0"/>
+</pattern>
+<linearGradient id="case" x2="0" y2="1">
+<stop stop-color="#475569"/>
+<stop offset="1" stop-color="#0f172a"/>
+</linearGradient>
+</defs>
+<ellipse cx="240" cy="258" rx="205" ry="13" fill="#cbd5e1" opacity=".5"/>
+<rect x="22" y="69" width="436" height="181" rx="15" fill="url(#case)"/>
+<rect x="32" y="79" width="416" height="157" rx="8" fill="#111827"/>
+<rect x="38" y="85" width="400" height="116" fill="url(#keys)"/>
+<g fill="#475569" stroke="#64748b">
+<rect x="40" y="207" width="42" height="22" rx="4"/>
+<rect x="88" y="207" width="42" height="22" rx="4"/>
+<rect x="136" y="207" width="172" height="22" rx="4"/>
+<rect x="314" y="207" width="42" height="22" rx="4"/>
+<rect x="362" y="207" width="35" height="22" rx="4"/>
+<rect x="403" y="207" width="35" height="22" rx="4"/>
+</g>
+<path d="M35 240 H445" stroke="#38bdf8" stroke-width="3"/>
+</svg>

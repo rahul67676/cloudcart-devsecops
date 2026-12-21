@@ -11,12 +11,12 @@ function Footer() {
             <h2>{config.appName}</h2>
 
             <p>
-              An end-to-end e-commerce and DevSecOps project.
+              Your destination for electronics and everyday technology.
             </p>
           </div>
 
           <div className="footer-technologies">
-            <h3>Built With</h3>
+            <h3>About CloudCart</h3>
 
             <p>React · Node.js · PostgreSQL</p>
           </div>

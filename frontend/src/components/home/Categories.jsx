@@ -1,66 +1,34 @@
+import { getProductImage } from '../../utils/getProductImage'
+
 const categories = [
-  {
-    id: 'laptops',
-    name: 'Laptops',
-    icon: '💻',
-    description: 'Computing essentials',
-  },
-  {
-    id: 'mobiles',
-    name: 'Mobiles',
-    icon: '📱',
-    description: 'Stay connected',
-  },
-  {
-    id: 'headphones',
-    name: 'Headphones',
-    icon: '🎧',
-    description: 'Enjoy your audio',
-  },
-  {
-    id: 'accessories',
-    name: 'Accessories',
-    icon: '⌨️',
-    description: 'Upgrade your setup',
-  },
+  { name: 'Laptop', label: 'Laptops', description: 'Work and study' },
+  { name: 'Mobile', label: 'Mobiles', description: 'Stay connected' },
+  { name: 'Headphones', label: 'Audio', description: 'Enjoy your music' },
+  { name: 'Keyboard', label: 'Accessories', description: 'Upgrade your setup' },
 ]
 
 function Categories({ onExplore }) {
   return (
-    <section
-      className="home-categories"
-      aria-labelledby="categories-heading"
-    >
+    <section className="home-categories">
       <div className="home-section-heading">
-        <h2 id="categories-heading">
-          Shop by Category
-        </h2>
-
-        <p>
-          Explore our range of electronics
-          and accessories.
-        </p>
+        <h2>Shop by Category</h2>
+        <p>Find the technology you need.</p>
       </div>
 
       <div className="category-grid">
-        {categories.map((category) => (
+        {categories.map(category => (
           <button
-            key={category.id}
+            key={category.name}
             type="button"
             className="category-card"
-            onClick={onExplore}
+            onClick={() => onExplore(category.name)}
           >
-            <span
-              className="category-icon"
-              aria-hidden="true"
-            >
-              {category.icon}
-            </span>
-
-            <span className="category-name">
-              {category.name}
-            </span>
-
+            <img
+              className="category-image"
+              src={getProductImage(category.name)}
+              alt=""
+            />
+            <span className="category-name">{category.label}</span>
             <span className="category-description">
               {category.description}
             </span>

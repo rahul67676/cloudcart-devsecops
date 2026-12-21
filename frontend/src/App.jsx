@@ -15,6 +15,7 @@ import './styles/layout.css'
 import './styles/home.css'
 import './styles/products.css'
 import './styles/shop.css'
+import './styles/storefront.css'
 
 const REVIEW_KEY = 'cloudcart-checkout-review'
 
@@ -29,6 +30,7 @@ function needsReview() {
 function App() {
   const { currentPage, navigate } = useNavigation()
   const cart = useCart()
+  const [searchQuery, setSearchQuery] = useState('')
 
   const [busy, setBusy] = useState(false)
   const [blocked, setBlocked] = useState(needsReview)
@@ -53,8 +55,15 @@ function App() {
 
   function safeNavigate(page) {
     if (!checkoutLock.current) {
+      if (page === 'products') setSearchQuery('')
       navigate(page)
     }
+  }
+
+  function handleSearch(query = '') {
+    if (checkoutLock.current) return
+    setSearchQuery(query)
+    navigate('products')
   }
 
   function handleAddToCart(product) {
@@ -138,13 +147,15 @@ function App() {
       case 'home':
         return (
           <HomePage
-            onExplore={() => safeNavigate('products')}
+            onExplore={handleSearch}
+            onAddToCart={handleAddToCart}
           />
         )
 
       case 'products':
         return (
           <ProductsPage
+            searchQuery={searchQuery}
             onAddToCart={handleAddToCart}
           />
         )
@@ -194,6 +205,7 @@ function App() {
       currentPage={currentPage}
       cartCount={cart.count}
       onNavigate={safeNavigate}
+      onSearch={handleSearch}
     >
       {renderPage()}
     </Layout>

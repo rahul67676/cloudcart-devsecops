@@ -2,7 +2,7 @@ import Button from '../components/common/Button'
 import EmptyState from '../components/common/EmptyState'
 import QuantitySelector from '../components/products/QuantitySelector'
 import { formatCurrency } from '../utils/formatCurrency'
-import { getProductIcon } from '../utils/getProductIcon'
+import { getProductImage } from '../utils/getProductImage'
 
 function CartPage({
   cart,
@@ -65,7 +65,12 @@ function CartPage({
                   className="shop-item-icon"
                   aria-hidden="true"
                 >
-                  {getProductIcon(item.name)}
+                  <img
+                    src={getProductImage(item.name)}
+                    alt=""
+                    width="120"
+                    height="80"
+                  />
                 </div>
 
                 <div className="shop-item-details">

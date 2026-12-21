@@ -1,3 +1,4 @@
+import { getProductImage } from '../utils/getProductImage'
 import useApi from '../hooks/useApi'
 import { getOrders } from '../services/orderService'
 import { formatCurrency } from '../utils/formatCurrency'
@@ -68,7 +69,15 @@ function OrdersPage({ onBrowse, message }) {
                   </span>
                 </div>
 
-                <h3>{order.productName}</h3>
+                <div className="order-product">
+                  <img
+                    src={getProductImage(order.productName)}
+                    alt=""
+                    width="120"
+                    height="80"
+                  />
+                  <h3>{order.productName}</h3>
+                </div>
 
                 <p>Quantity: {order.quantity}</p>
 

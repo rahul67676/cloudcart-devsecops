@@ -6,6 +6,7 @@ function Layout({
   currentPage,
   cartCount = 0,
   onNavigate,
+  onSearch,
 }) {
   return (
     <div className="layout">
@@ -13,6 +14,7 @@ function Layout({
         currentPage={currentPage}
         cartCount={cartCount}
         onNavigate={onNavigate}
+        onSearch={onSearch}
       />
 
       <main className="layout-main">

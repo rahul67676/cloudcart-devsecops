@@ -1,10 +1,9 @@
 import Button from '../common/Button'
 import InventoryBadge from './InventoryBadge'
 import { formatCurrency } from '../../utils/formatCurrency'
-import { getProductIcon } from '../../utils/getProductIcon'
+import { getProductImage } from '../../utils/getProductImage'
 
 function ProductCard({ product, onAddToCart }) {
-  const productIcon = getProductIcon(product.name)
 
   const isValidStock =
     Number.isInteger(product.stock) &&
@@ -24,7 +23,13 @@ function ProductCard({ product, onAddToCart }) {
         className="product-card-image"
         aria-hidden="true"
       >
-        {productIcon}
+        <img
+          src={getProductImage(product.name)}
+          alt=""
+          loading="lazy"
+          width="480"
+          height="320"
+        />
       </div>
 
       <div className="product-card-content">

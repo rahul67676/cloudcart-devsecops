@@ -5,7 +5,7 @@ import Button from '../components/common/Button'
 import Loader from '../components/common/Loader'
 import ErrorMessage from '../components/common/ErrorMessage'
 
-function ProductsPage({ onAddToCart }) {
+function ProductsPage({ onAddToCart, searchQuery = '' }) {
   const {
     data,
     loading,
@@ -13,13 +13,18 @@ function ProductsPage({ onAddToCart }) {
     retry,
   } = useApi(getProducts)
 
-  const products = data ?? []
+  const query = searchQuery.trim().toLowerCase()
+  const products = (data ?? []).filter(product =>
+    `${product.name} ${product.description ?? ''}`
+      .toLowerCase()
+      .includes(query)
+  )
 
   return (
     <section className="products-page">
       <header className="products-page-header">
         <div>
-          <h1>Our Products</h1>
+          <h1>{searchQuery ? `Results for: ${searchQuery}` : 'Shop Electronics'}</h1>
 
           <p>
             Explore our collection of electronics
