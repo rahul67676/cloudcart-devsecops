@@ -6,11 +6,11 @@ function Hero({ onExplore }) {
     <section className="hero">
       <div className="hero-content">
         <span className="hero-label">
-          CLOUDCART ELECTRONICS
+          THE NEXT GENERATION OF TECH
         </span>
 
         <h1 className="hero-title">
-          Upgrade your everyday.
+          Beyond Ordinary. Built for Tomorrow.
         </h1>
 
         <p className="hero-description">
@@ -20,14 +20,14 @@ function Hero({ onExplore }) {
 
         <div className="hero-actions">
           <Button onClick={() => onExplore()}>
-            Shop Now
+            Explore Collection
           </Button>
         </div>
 
         <div className="hero-highlights">
           <span>Live inventory</span>
           <span>Easy shopping</span>
-          <span>Order tracking</span>
+          <span>Order history</span>
         </div>
       </div>
 

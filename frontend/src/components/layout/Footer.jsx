@@ -11,7 +11,7 @@ function Footer() {
             <h2>{config.appName}</h2>
 
             <p>
-              Your destination for electronics and everyday technology.
+              Beyond ordinary. Technology for the next generation.
             </p>
           </div>
 

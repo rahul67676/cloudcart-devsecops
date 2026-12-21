@@ -3,7 +3,7 @@ import config from '../../config/env'
 
 const navigationItems = [
   { id: 'home', label: 'Home' },
-  { id: 'products', label: 'All Products' },
+  { id: 'products', label: 'Explore' },
   { id: 'orders', label: 'My Orders' },
 ]
 
@@ -29,7 +29,7 @@ function Navbar({
           onClick={() => onNavigate('home')}
         >
           {config.appName}
-          <small>THE TECH STORE</small>
+          <small>BEYOND ORDINARY</small>
         </button>
 
         <form
@@ -40,7 +40,7 @@ function Navbar({
           <input
             type="search"
             aria-label="Search products"
-            placeholder="Search laptops, mobiles and more"
+            placeholder="Discover your next upgrade"
             value={query}
             onChange={event => setQuery(event.target.value)}
           />
