@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudcart-gitops
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: cloudcart
+spec:
+  project: cloudcart
+
+  source:
+    repoURL: https://github.com/rahul67676/cloudcart-devsecops.git
+    targetRevision: main
+    path: infrastructure/helm/cloudcart
+    helm:
+      valueFiles:
+        - values-dev.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudcart-gitops
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+
+  revisionHistoryLimit: 10

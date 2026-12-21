@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/part-of: cloudcart
+    {{- include "cloudcart.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: cloudcart-backend
+  ports:
+    - name: http
+      protocol: TCP
+      port: 3000
+      targetPort: http

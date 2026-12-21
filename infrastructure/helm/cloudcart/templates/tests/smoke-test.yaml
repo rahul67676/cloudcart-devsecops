@@ -1,0 +1,134 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ printf "%s-smoke-test" .Release.Name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    {{- include "cloudcart.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 120
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: smoke-test
+      image: {{ .Values.backend.image | quote }}
+      imagePullPolicy: {{ .Values.backend.imagePullPolicy }}
+      command:
+        - node
+        - -e
+      args:
+        - |
+          async function check(name, url, validate) {
+            const response = await fetch(url, {
+              signal: AbortSignal.timeout(10000)
+            });
+
+            if (!response.ok) {
+              throw new Error(
+                name + ": HTTP " + response.status
+              );
+            }
+
+            if (validate) {
+              await validate(response);
+            }
+
+            console.log("PASS:", name, response.status);
+          }
+
+          async function products(response) {
+            const data = await response.json();
+
+            if (!Array.isArray(data) || data.length < 1) {
+              throw new Error("Product inventory is empty");
+            }
+          }
+
+          async function main() {
+            await check(
+              "Backend health",
+              "http://backend:3000/health"
+            );
+
+            await check(
+              "Backend readiness",
+              "http://backend:3000/ready"
+            );
+
+            await check(
+              "Backend product API",
+              "http://backend:3000/api/products",
+              products
+            );
+
+            await check(
+              "Frontend health",
+              "http://frontend/nginx-health"
+            );
+
+            await check(
+              "Storefront homepage",
+              "http://frontend/",
+              async response => {
+                const html = await response.text();
+
+                if (!html.includes('id="root"')) {
+                  throw new Error("React root not found");
+                }
+              }
+            );
+
+            await check(
+              "Frontend API proxy",
+              "http://frontend/api/products",
+              products
+            );
+
+            for (const image of [
+              "laptop",
+              "mobile",
+              "headphones",
+              "keyboard",
+              "default"
+            ]) {
+              await check(
+                "Product image " + image,
+                "http://frontend/products/" + image + ".svg",
+                async response => {
+                  const body = await response.text();
+
+                  if (!body.includes("<svg")) {
+                    throw new Error("Invalid SVG response");
+                  }
+                }
+              );
+            }
+
+            console.log("ALL 11 SMOKE TESTS PASSED");
+          }
+
+          main().catch(error => {
+            console.error(error.message);
+            process.exit(1);
+          });
+      resources:
+        requests:
+          cpu: "25m"
+          memory: "32Mi"
+        limits:
+          cpu: "200m"
+          memory: "128Mi"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL

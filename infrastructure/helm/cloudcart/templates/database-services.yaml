@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-headless
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  clusterIP: None
+  selector:
+    app: cloudcart-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: {{ .Release.Namespace | quote }}
+spec:
+  type: ClusterIP
+  selector:
+    app: cloudcart-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
