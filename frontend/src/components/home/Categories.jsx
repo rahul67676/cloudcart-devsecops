@@ -11,8 +11,8 @@ function Categories({ onExplore }) {
   return (
     <section className="home-categories">
       <div className="home-section-heading">
-        <h2>Shop by Category</h2>
-        <p>Find the technology you need.</p>
+        <h2>Find Your Next Upgrade</h2>
+        <p>Explore technology by collection.</p>
       </div>
 
       <div className="category-grid">

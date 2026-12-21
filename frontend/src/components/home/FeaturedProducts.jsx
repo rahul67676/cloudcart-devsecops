@@ -12,8 +12,8 @@ function FeaturedProducts({ onAddToCart, onExplore }) {
     <section className="featured-products">
       <div className="featured-heading">
         <div>
-          <h2>Featured Electronics</h2>
-          <p>Explore our current product collection.</p>
+          <h2>Discover the Collection</h2>
+          <p>Technology that moves you forward.</p>
         </div>
         <Button
           variant="secondary"

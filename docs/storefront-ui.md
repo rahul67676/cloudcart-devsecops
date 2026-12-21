@@ -91,3 +91,21 @@ Existing database credentials and volumes were preserved.
 
 The frontend is published on the loopback interface.
 Backend and database ports remain internal.
+
+## Futuristic storefront enhancement
+
+CloudCart uses an independent dark technology identity.
+
+- Obsidian and graphite surfaces.
+- Violet and cyan accents.
+- Glass-effect navigation.
+- Cinematic hero with locally stored product illustrations.
+- Responsive product cards and category collections.
+- Consistent cart, order history and inventory styling.
+- Keyboard focus indicators and reduced-motion support.
+
+The redesign preserves existing API contracts, cart logic,
+checkout safeguards, inventory validation and database persistence.
+
+No additional frontend dependencies or external image services
+are required by this enhancement.
