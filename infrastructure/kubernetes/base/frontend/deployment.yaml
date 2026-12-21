@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: frontend
-          image: cloudcart-frontend:1.2.0-cart
+          image: cloudcart-frontend:day17-171e217
           imagePullPolicy: Never
           ports:
             - name: http
