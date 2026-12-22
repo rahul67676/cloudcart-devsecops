@@ -5,6 +5,7 @@ metadata:
   namespace: cloudcart-dev
   labels:
     app.kubernetes.io/part-of: cloudcart
+    monitoring: cloudcart-backend
 spec:
   type: ClusterIP
   selector:

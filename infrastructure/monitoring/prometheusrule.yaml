@@ -1,0 +1,205 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cloudcart-backend-alerts
+  namespace: monitoring
+  labels:
+    release: cloudcart-monitoring
+    app.kubernetes.io/part-of: cloudcart
+spec:
+  groups:
+    - name: cloudcart.backend.availability
+      interval: 30s
+      rules:
+        - alert: CloudCartBackendTargetDown
+          expr: |
+            up{
+              namespace="cloudcart-dev",
+              service="backend",
+              job="backend"
+            } == 0
+          for: 1m
+          labels:
+            severity: critical
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart backend scrape target is down"
+            description: "Prometheus cannot scrape backend pod {{ $labels.pod }}."
+
+        - alert: CloudCartBackendTargetsMissing
+          expr: |
+            absent(
+              up{
+                namespace="cloudcart-dev",
+                service="backend",
+                job="backend"
+              }
+            )
+          for: 1m
+          labels:
+            severity: critical
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "All CloudCart backend targets are missing"
+            description: "Check ServiceMonitor, Service labels and backend endpoints."
+
+        - alert: CloudCartBackendReplicasUnavailable
+          expr: |
+            max by (namespace, deployment) (
+              kube_deployment_spec_replicas{
+                namespace="cloudcart-dev",
+                deployment="cloudcart-backend"
+              }
+            )
+            >
+            max by (namespace, deployment) (
+              kube_deployment_status_replicas_available{
+                namespace="cloudcart-dev",
+                deployment="cloudcart-backend"
+              }
+            )
+          for: 2m
+          labels:
+            severity: critical
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart backend replicas unavailable"
+            description: "Available backend replicas are below the desired replica count."
+
+    - name: cloudcart.backend.performance
+      interval: 30s
+      rules:
+        - alert: CloudCartHighServerErrorRate
+          expr: |
+            (
+              100 *
+              (
+                sum(rate(cloudcart_http_requests_total{
+                  namespace="cloudcart-dev",
+                  service="backend",
+                  job="backend",
+                  status_code=~"5.."
+                }[5m]))
+                or vector(0)
+              )
+              /
+              sum(rate(cloudcart_http_requests_total{
+                namespace="cloudcart-dev",
+                service="backend",
+                job="backend"
+              }[5m]))
+            ) > 5
+            and
+            sum(increase(cloudcart_http_requests_total{
+              namespace="cloudcart-dev",
+              service="backend",
+              job="backend"
+            }[5m])) >= 20
+          for: 2m
+          labels:
+            severity: critical
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart HTTP 5xx error rate is high"
+            description: "Server error rate is {{ $value | printf \"%.2f\" }} percent."
+
+        - alert: CloudCartHighResponseLatency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le) (
+                rate(cloudcart_http_request_duration_seconds_bucket{
+                  namespace="cloudcart-dev",
+                  service="backend",
+                  job="backend"
+                }[5m])
+              )
+            ) > 0.5
+            and
+            sum(increase(cloudcart_http_request_duration_seconds_count{
+              namespace="cloudcart-dev",
+              service="backend",
+              job="backend"
+            }[5m])) >= 20
+          for: 2m
+          labels:
+            severity: warning
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart P95 response latency is high"
+            description: "P95 latency is {{ $value | printf \"%.3f\" }} seconds."
+
+    - name: cloudcart.backend.resources
+      interval: 30s
+      rules:
+        - alert: CloudCartHighCPUUsage
+          expr: |
+            (
+              100 *
+              max by (namespace, pod, container) (
+                rate(container_cpu_usage_seconds_total{
+                  namespace="cloudcart-dev",
+                  container="backend",
+                  pod=~"cloudcart-backend-.*"
+                }[5m])
+              )
+              /
+              max by (namespace, pod, container) (
+                kube_pod_container_resource_limits{
+                  namespace="cloudcart-dev",
+                  container="backend",
+                  resource="cpu",
+                  unit="core"
+                } > 0
+              )
+            ) > 80
+          for: 5m
+          labels:
+            severity: warning
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart backend CPU usage is high"
+            description: "Pod {{ $labels.pod }} uses {{ $value | printf \"%.2f\" }} percent of its CPU limit."
+
+        - alert: CloudCartHighMemoryUsage
+          expr: |
+            (
+              100 *
+              max by (namespace, pod, container) (
+                container_memory_working_set_bytes{
+                  namespace="cloudcart-dev",
+                  container="backend",
+                  pod=~"cloudcart-backend-.*"
+                }
+              )
+              /
+              max by (namespace, pod, container) (
+                kube_pod_container_resource_limits{
+                  namespace="cloudcart-dev",
+                  container="backend",
+                  resource="memory",
+                  unit="byte"
+                } > 0
+              )
+            ) > 85
+          for: 5m
+          labels:
+            severity: warning
+            application: cloudcart
+            component: backend
+            namespace: cloudcart-dev
+          annotations:
+            summary: "CloudCart backend memory usage is high"
+            description: "Pod {{ $labels.pod }} uses {{ $value | printf \"%.2f\" }} percent of its memory limit."

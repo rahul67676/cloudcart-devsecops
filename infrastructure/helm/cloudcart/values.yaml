@@ -12,7 +12,7 @@ frontend:
 
 backend:
   replicas: 2
-  image: cloudcart-backend:day17-265de4d
+  image: cloudcart-backend:day18-monitoring
   imagePullPolicy: Never
   resources:
     requests:

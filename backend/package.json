@@ -4,17 +4,19 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --test --test-concurrency=1 tests/app.test.js",
+    "test": "node --test --test-concurrency=1 tests/app.test.js tests/metrics.test.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=src/**/*.js tests/app.test.js",
-    "test:concurrency": "node --test tests/concurrency.test.js"
+    "test:coverage": "node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=src/**/*.js tests/app.test.js tests/metrics.test.js",
+    "test:concurrency": "node --test tests/concurrency.test.js",
+    "test:metrics": "node --test --test-concurrency=1 tests/metrics.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@prometheus-io/client": "0.16.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
