@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: cloudcart-alert-routing
+  namespace: cloudcart-dev
+  labels:
+    app.kubernetes.io/part-of: cloudcart
+spec:
+  route:
+    receiver: cloudcart-default
+    groupBy:
+      - alertname
+      - namespace
+      - severity
+    groupWait: 30s
+    groupInterval: 2m
+    repeatInterval: 15m
+    matchers:
+      - name: application
+        value: cloudcart
+        matchType: "="
+    routes:
+      - receiver: cloudcart-critical
+        matchers:
+          - name: severity
+            value: critical
+            matchType: "="
+        groupWait: 10s
+        groupInterval: 1m
+        repeatInterval: 5m
+      - receiver: cloudcart-warning
+        matchers:
+          - name: severity
+            value: warning
+            matchType: "="
+        groupWait: 30s
+        groupInterval: 2m
+        repeatInterval: 15m
+  receivers:
+    - name: cloudcart-default
+    - name: cloudcart-critical
+      webhookConfigs:
+        - url: http://cloudcart-alert-webhook.monitoring.svc.cluster.local:8080/critical
+          sendResolved: true
+    - name: cloudcart-warning
+      webhookConfigs:
+        - url: http://cloudcart-alert-webhook.monitoring.svc.cluster.local:8080/warning
+          sendResolved: true

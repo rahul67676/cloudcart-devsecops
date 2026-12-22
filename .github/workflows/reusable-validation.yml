@@ -19,7 +19,7 @@ jobs:
   repository-validation:
     name: Validate CloudCart Repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     outputs:
       result: ${{ steps.validate.outputs.result }}
@@ -29,6 +29,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      - name: Install monitoring validation dependency
+        run: python3 -m pip install PyYAML==6.0.3
+
+      - name: Validate monitoring configuration
+        run: python3 scripts/monitoring/validate.py
 
       - name: Validate required project files
         id: validate

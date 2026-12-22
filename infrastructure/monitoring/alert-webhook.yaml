@@ -1,0 +1,174 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudcart-alert-webhook
+  namespace: monitoring
+data:
+  server.js: |
+    const http = require("node:http");
+
+    const server = http.createServer((req, res) => {
+      if (req.method === "GET" && req.url === "/health") {
+        res.writeHead(200);
+        return res.end("UP");
+      }
+
+      if (
+        req.method !== "POST" ||
+        !["/critical", "/warning"].includes(req.url)
+      ) {
+        res.writeHead(404);
+        return res.end("Not found");
+      }
+
+      let body = "";
+      let rejected = false;
+
+      req.setEncoding("utf8");
+
+      req.on("data", chunk => {
+        if (rejected) return;
+
+        body += chunk;
+
+        if (Buffer.byteLength(body) > 262144) {
+          rejected = true;
+          body = "";
+          res.writeHead(413);
+          res.end("Payload too large");
+        }
+      });
+
+      req.on("error", () => {
+        if (!res.headersSent) res.writeHead(400);
+        if (!res.writableEnded) res.end();
+      });
+
+      req.on("end", () => {
+        if (rejected) return;
+
+        try {
+          const data = JSON.parse(body);
+
+          if (
+            !["firing", "resolved"].includes(data.status) ||
+            !Array.isArray(data.alerts)
+          ) {
+            res.writeHead(400);
+            return res.end("Invalid notification");
+          }
+
+          console.log(JSON.stringify({
+            timestamp: new Date().toISOString(),
+            route: req.url,
+            receiver: data.receiver,
+            status: data.status,
+            alertCount: data.alerts.length,
+            alerts: data.alerts.map(a => ({
+              name: a.labels?.alertname,
+              severity: a.labels?.severity,
+              namespace: a.labels?.namespace,
+              pod: a.labels?.pod,
+              status: a.status
+            }))
+          }));
+
+          res.writeHead(200);
+          res.end("Accepted");
+
+        } catch {
+          res.writeHead(400);
+          res.end("Invalid JSON");
+        }
+      });
+    });
+
+    server.requestTimeout = 15000;
+    server.headersTimeout = 10000;
+
+    server.listen(8080, "0.0.0.0", () => {
+      console.log("CloudCart alert webhook listening on 8080");
+    });
+
+    process.on("SIGTERM", () => {
+      server.close(() => process.exit(0));
+    });
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudcart-alert-webhook
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudcart-alert-webhook
+  template:
+    metadata:
+      labels:
+        app: cloudcart-alert-webhook
+        app.kubernetes.io/part-of: cloudcart
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: webhook
+          image: cloudcart-backend:day18-monitoring
+          imagePullPolicy: Never
+          command:
+            - node
+            - /webhook/server.js
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: webhook-code
+              mountPath: /webhook
+              readOnly: true
+      volumes:
+        - name: webhook-code
+          configMap:
+            name: cloudcart-alert-webhook
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudcart-alert-webhook
+  namespace: monitoring
+spec:
+  type: ClusterIP
+  selector:
+    app: cloudcart-alert-webhook
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
