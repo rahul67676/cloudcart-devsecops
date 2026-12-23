@@ -21,6 +21,22 @@ variables {
 }
 
 run "secure_cluster_configuration" {
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_group.cluster.retention_in_days == 3
+    )
+    error_message = "EKS logs must have three-day default retention."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_log_group.cluster.name ==
+      "/aws/eks/cloudcart-dev-eks/cluster"
+    )
+    error_message = "Unexpected EKS log group name."
+  }
+
   command = plan
 
   assert {

@@ -16,14 +16,17 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.this.id
   availability_zone       = each.key
   cidr_block              = each.value
-  map_public_ip_on_launch = false
+  map_public_ip_on_launch = var.enable_public_subnet_ipv4
 
   tags = merge(
     local.common_tags,
     {
       Name = "${local.name_prefix}-public-${each.key}"
       Tier = "public"
-    }
+    },
+    var.enable_kubernetes_subnet_tags ? {
+      "kubernetes.io/role/elb" = "1"
+    } : {}
   )
 }
 
@@ -40,6 +43,9 @@ resource "aws_subnet" "private" {
     {
       Name = "${local.name_prefix}-private-${each.key}"
       Tier = "private"
-    }
+    },
+    var.enable_kubernetes_subnet_tags ? {
+      "kubernetes.io/role/internal-elb" = "1"
+    } : {}
   )
 }

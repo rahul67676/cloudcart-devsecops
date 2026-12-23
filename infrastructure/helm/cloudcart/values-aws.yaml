@@ -1,0 +1,19 @@
+# AWS development environment.
+# Uses private RDS instead of an in-cluster database.
+
+frontend:
+  replicas: 1
+  image: "632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/frontend@sha256:0b86b257adf83148f3d79405666bce94cd7916aee29e47dd17dfa367904286fa"
+  imagePullPolicy: IfNotPresent
+
+backend:
+  replicas: 1
+  image: "632906997175.dkr.ecr.us-east-1.amazonaws.com/cloudcart/backend@sha256:bc061704837651e7ca415d0095a9e28a77878a16e20bbf0b7b038c99cb230edb"
+  imagePullPolicy: IfNotPresent
+
+database:
+  enabled: false
+  host: "cloudcart-dev-postgres.c27uko6iibjd.us-east-1.rds.amazonaws.com"
+  sslEnabled: true
+  caConfigMap: cloudcart-rds-ca
+  existingSecret: cloudcart-db-secret

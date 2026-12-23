@@ -27,6 +27,16 @@ resource "terraform_data" "eks_readiness" {
 
   lifecycle {
     precondition {
+      condition     = var.enable_public_subnet_ipv4
+      error_message = "EKS public worker nodes require public subnet IPv4 assignment."
+    }
+
+    precondition {
+      condition     = var.enable_kubernetes_subnet_tags
+      error_message = "Enable Kubernetes subnet discovery tags before EKS deployment."
+    }
+
+    precondition {
       condition     = var.eks_node_connectivity_approved
       error_message = "EKS worker node connectivity must be approved before provisioning."
     }

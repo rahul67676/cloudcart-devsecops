@@ -84,3 +84,15 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "enable_public_subnet_ipv4" {
+  description = "Enable automatic public IPv4 assignment for public subnets"
+  type        = bool
+  default     = false
+}
+
+variable "enable_kubernetes_subnet_tags" {
+  description = "Enable Kubernetes load balancer subnet discovery tags"
+  type        = bool
+  default     = false
+}
