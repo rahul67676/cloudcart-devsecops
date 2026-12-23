@@ -60,13 +60,13 @@ jobs:
 
           terraform test -no-color | tee "$RUNNER_TEMP/vpc-tests.log"
 
-          if ! grep -Fq "Success! 4 passed, 0 failed." \
+          if ! grep -Fq "Success! 6 passed, 0 failed." \
             "$RUNNER_TEMP/vpc-tests.log"; then
-            echo "FAIL: Expected four successful Terraform tests"
+            echo "FAIL: Expected six successful Terraform tests"
             exit 1
           fi
 
-          echo "PASS: All four VPC tests executed successfully"
+          echo "PASS: All six VPC tests executed successfully"
 
       - name: Initialize RDS module
         working-directory: infrastructure/terraform/modules/rds
@@ -171,13 +171,13 @@ jobs:
 
           terraform test -no-color 2>&1 | tee "$RUNNER_TEMP/dev-root-tests.log"
 
-          if ! grep -Fq "Success! 7 passed, 0 failed." \
+          if ! grep -Fq "Success! 9 passed, 0 failed." \
             "$RUNNER_TEMP/dev-root-tests.log"; then
-            echo "FAIL: Expected seven successful development tests"
+            echo "FAIL: Expected nine successful development tests"
             exit 1
           fi
 
-          echo "PASS: All seven development tests executed successfully"
+          echo "PASS: All nine development tests executed successfully"
 
       - name: Initialize remote state bootstrap
         working-directory: infrastructure/terraform/bootstrap/remote-state

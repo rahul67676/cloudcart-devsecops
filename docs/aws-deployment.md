@@ -169,3 +169,20 @@ Terraform require separate cleanup verification.
 
 Do not delete shared VPC, ECR or Terraform state
 resources without explicit approval.
+
+## CI Regression Recovery
+
+The initial pull request identified two CI issues:
+
+- Terraform CI expected outdated test counts.
+- Checkov detected two CloudWatch log group findings.
+
+Terraform CI expectations were updated to 27 tests.
+
+CLOUDCART-SEC-004 records the approved development-only
+exceptions for default encryption and three-day retention.
+
+All 20 security findings remain open.
+Formal infrastructure security approval is not granted.
+
+Final GitHub CI verification is required after this fix.
