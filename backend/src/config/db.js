@@ -1,4 +1,7 @@
+const fs = require('node:fs');
 const { Pool } = require('pg');
+
+const sslEnabled = process.env.DB_SSL === 'true';
 
 const pool = new Pool({
     host: process.env.DB_HOST,
@@ -6,6 +9,16 @@ const pool = new Pool({
     database: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
+
+    ssl: sslEnabled
+        ? {
+            ca: fs.readFileSync(
+                process.env.DB_SSL_CA_FILE,
+                'utf8'
+            ),
+            rejectUnauthorized: true
+        }
+        : false,
 
     max: Number(process.env.DB_POOL_MAX || 10),
 

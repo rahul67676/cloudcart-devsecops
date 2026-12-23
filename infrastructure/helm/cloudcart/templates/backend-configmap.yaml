@@ -9,7 +9,11 @@ metadata:
 data:
   NODE_ENV: production
   PORT: "3000"
-  DB_HOST: db
+  DB_HOST: {{ .Values.database.host | quote }}
+  DB_SSL: {{ .Values.database.sslEnabled | quote }}
+  {{- if .Values.database.sslEnabled }}
+  DB_SSL_CA_FILE: /certs/rds-ca.pem
+  {{- end }}
   DB_PORT: "5432"
   DB_NAME: cloudcart
   DB_USER: cloudcart_app

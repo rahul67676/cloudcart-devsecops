@@ -259,3 +259,48 @@ Regression success is not infrastructure security approval,
 production approval or formal overall risk acceptance.
 
 Review CLOUDCART-SEC-003 on or before 2026-12-25.
+
+## CLOUDCART-SEC-004 - EKS CloudWatch Logs
+
+- Approved on: 2026-12-23
+- Approved by: CloudCart project owner
+- Scope: Development only
+- Remediation status: Open
+- Production approval: Not granted
+- Review date: 2026-12-25
+
+| Check ID | Development treatment |
+|---|---|
+| CKV_AWS_158 | Retain default CloudWatch Logs encryption |
+| CKV_AWS_338 | Retain three-day log retention |
+
+The EKS CloudWatch log group uses default encryption
+at rest. Customer-managed KMS encryption is deferred.
+
+Three-day retention is selected for short-lived
+development infrastructure and cost management.
+
+Short retention limits historical audit evidence.
+Default encryption does not provide customer-managed
+key control.
+
+Production must review customer-managed KMS encryption
+and retention requirements of at least 365 days.
+
+No Checkov policies are disabled by this exception.
+
+### Updated cumulative security status
+
+- Total known open findings: 20.
+- Original unapproved findings: 10.
+- ECR development exception findings: 2.
+- RDS development exception findings: 3.
+- EKS development exception findings: 3.
+- CloudWatch development exception findings: 2.
+- Total development exception findings: 10.
+
+The regression evaluator does not automatically enforce
+exception scope or expiry.
+
+Regression success is not full security approval.
+Formal overall risk acceptance remains not approved.

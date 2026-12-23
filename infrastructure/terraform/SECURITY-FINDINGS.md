@@ -377,3 +377,25 @@ Production and live provisioning approval remain
 not granted.
 
 GitHub Actions execution remains pending.
+
+## December 23, 2026 - EKS CloudWatch findings
+
+Checkov reported 104 passed and 20 failed checks.
+
+Two new findings were identified:
+
+| Check ID | Resource | Status |
+|---|---|---|
+| CKV_AWS_158 | EKS CloudWatch log group | Open |
+| CKV_AWS_338 | EKS CloudWatch log group | Open |
+
+Both findings are covered by CLOUDCART-SEC-004,
+approved for development only on 2026-12-23.
+
+Review date: 2026-12-25.
+
+Total open findings: 20.
+Development exception findings: 10.
+Remaining unapproved findings: 10.
+
+Production security approval remains not granted.

@@ -23,6 +23,10 @@ backend:
       memory: "256Mi"
 
 database:
+  enabled: true
+  host: db
+  sslEnabled: false
+  caConfigMap: cloudcart-rds-ca
   image: postgres:17-alpine
   imagePullPolicy: Never
   existingSecret: cloudcart-db-secret

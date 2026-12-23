@@ -91,6 +91,16 @@
       "check_id": "CKV_AWS_58",
       "resource": "module.eks.aws_eks_cluster.this",
       "file_path": "/modules/eks/main.tf"
+    },
+    {
+      "check_id": "CKV_AWS_158",
+      "resource": "module.eks.aws_cloudwatch_log_group.cluster",
+      "file_path": "/modules/eks/logging.tf"
+    },
+    {
+      "check_id": "CKV_AWS_338",
+      "resource": "module.eks.aws_cloudwatch_log_group.cluster",
+      "file_path": "/modules/eks/logging.tf"
     }
   ],
   "development_exceptions": [
@@ -173,6 +183,31 @@
       "remediation_status": "open",
       "production_approval": "not-approved",
       "live_provisioning_approval": "not-approved",
+      "review_date": "2026-12-25",
+      "documentation": "docs/security-exceptions.md"
+    },
+    {
+      "exception_id": "CLOUDCART-SEC-004",
+      "approved_on": "2026-12-23",
+      "approved_by": "CloudCart project owner",
+      "scope": "development-only",
+      "status": "approved-development-exception",
+      "findings": [
+        {
+          "check_id": "CKV_AWS_158",
+          "resource": "module.eks.aws_cloudwatch_log_group.cluster",
+          "file_path": "/modules/eks/logging.tf",
+          "justification": "Retain default CloudWatch Logs encryption for short-lived development infrastructure. Customer-managed KMS encryption is deferred."
+        },
+        {
+          "check_id": "CKV_AWS_338",
+          "resource": "module.eks.aws_cloudwatch_log_group.cluster",
+          "file_path": "/modules/eks/logging.tf",
+          "justification": "Retain three-day log retention to limit development log storage costs."
+        }
+      ],
+      "remediation_status": "open",
+      "production_approval": "not-approved",
       "review_date": "2026-12-25",
       "documentation": "docs/security-exceptions.md"
     }

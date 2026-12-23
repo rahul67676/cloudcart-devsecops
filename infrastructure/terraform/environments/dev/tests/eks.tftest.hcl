@@ -43,7 +43,9 @@ run "eks_explicitly_enabled" {
 
   variables {
     enable_eks                     = true
-    eks_cluster_version            = "1.34"
+    enable_public_subnet_ipv4      = true
+    enable_kubernetes_subnet_tags  = true
+    eks_cluster_version            = "1.36"
     eks_node_connectivity_approved = true
     eks_public_access_cidrs        = ["203.0.113.10/32"]
   }
@@ -84,7 +86,9 @@ run "reject_missing_connectivity_approval" {
 
   variables {
     enable_eks                     = true
-    eks_cluster_version            = "1.34"
+    enable_public_subnet_ipv4      = true
+    enable_kubernetes_subnet_tags  = true
+    eks_cluster_version            = "1.36"
     eks_node_connectivity_approved = false
     eks_public_access_cidrs        = ["203.0.113.10/32"]
   }
@@ -99,6 +103,8 @@ run "reject_missing_cluster_version" {
 
   variables {
     enable_eks                     = true
+    enable_public_subnet_ipv4      = true
+    enable_kubernetes_subnet_tags  = true
     eks_cluster_version            = null
     eks_node_connectivity_approved = true
     eks_public_access_cidrs        = ["203.0.113.10/32"]
@@ -114,9 +120,45 @@ run "reject_unrestricted_api_access" {
 
   variables {
     enable_eks                     = true
-    eks_cluster_version            = "1.34"
+    enable_public_subnet_ipv4      = true
+    enable_kubernetes_subnet_tags  = true
+    eks_cluster_version            = "1.36"
     eks_node_connectivity_approved = true
     eks_public_access_cidrs        = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [
+    terraform_data.eks_readiness
+  ]
+}
+
+run "reject_missing_public_ipv4" {
+  command = plan
+
+  variables {
+    enable_eks                     = true
+    eks_cluster_version            = "1.36"
+    eks_node_connectivity_approved = true
+    eks_public_access_cidrs        = ["203.0.113.10/32"]
+    enable_public_subnet_ipv4      = false
+    enable_kubernetes_subnet_tags  = true
+  }
+
+  expect_failures = [
+    terraform_data.eks_readiness
+  ]
+}
+
+run "reject_missing_subnet_tags" {
+  command = plan
+
+  variables {
+    enable_eks                     = true
+    eks_cluster_version            = "1.36"
+    eks_node_connectivity_approved = true
+    eks_public_access_cidrs        = ["203.0.113.10/32"]
+    enable_public_subnet_ipv4      = true
+    enable_kubernetes_subnet_tags  = false
   }
 
   expect_failures = [

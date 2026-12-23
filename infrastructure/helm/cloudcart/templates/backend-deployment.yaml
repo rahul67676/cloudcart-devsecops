@@ -48,6 +48,12 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.database.existingSecret | quote }}
                   key: CLOUDCART_APP_PASSWORD
+          {{- if .Values.database.sslEnabled }}
+          volumeMounts:
+            - name: rds-ca
+              mountPath: /certs
+              readOnly: true
+          {{- end }}
           startupProbe:
             httpGet:
               path: /health
@@ -79,3 +85,9 @@ spec:
             capabilities:
               drop:
                 - ALL
+      {{- if .Values.database.sslEnabled }}
+      volumes:
+        - name: rds-ca
+          configMap:
+            name: {{ .Values.database.caConfigMap | quote }}
+      {{- end }}
