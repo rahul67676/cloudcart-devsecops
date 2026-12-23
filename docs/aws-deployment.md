@@ -186,3 +186,79 @@ All 20 security findings remain open.
 Formal infrastructure security approval is not granted.
 
 Final GitHub CI verification is required after this fix.
+
+## Day 19 AWS cleanup - December 23, 2026
+
+The temporary AWS deployment was removed after successful
+application testing and main branch CI verification.
+
+### Cleanup results
+
+- Deployment evidence saved outside the Git repository.
+- Kubernetes Ingress deleted before removing the controller.
+- Application Load Balancer and target groups removed.
+- CloudCart Helm release and AWS namespace removed.
+- AWS Load Balancer Controller uninstalled.
+- EKS cluster, managed node group and IAM roles removed.
+- RDS deletion protection disabled before database deletion.
+- Final encrypted RDS snapshot created and verified available.
+- Kubernetes-specific subnet settings reverted.
+- VPC, ECR repositories and Terraform remote state retained.
+
+### Terraform troubleshooting
+
+The initial cleanup plan contained 14 deletions and 4 updates.
+EKS cleanup succeeded, but RDS deletion failed because the
+IAM policy lacked rds:CreateDBSnapshot permission on the
+source database ARN.
+
+The scoped IAM policy was corrected and a fresh Terraform
+plan was generated. The recovery plan contained 3 deletions
+and 2 updates. All remaining changes succeeded.
+
+The old saved plan was not reused after the partial failure.
+
+### Final resource verification
+
+Verified at 17:13:20 IST on December 23, 2026:
+
+- EC2 instances: 0
+- EBS volumes: 0
+- Elastic IPs: 0
+- NAT gateways: 0
+- Load balancers: 0
+- Target groups: 0
+- CloudCart network interfaces: 0
+- Route 53 hosted zones: 0
+- EKS clusters: 0
+- RDS instances: 0
+
+### Retained database recovery snapshot
+
+- Identifier: cloudcart-dev-postgres-final
+- Status: available
+- Encryption: enabled
+- Allocated storage: 20 GiB
+- Purpose: disaster recovery exercise
+
+Snapshot restoration and recovered data verification remain
+pending. Delete the snapshot after completing the recovery
+exercise and obtaining approval.
+
+### Cost and security limitations
+
+The reported month-to-date AWS bill was USD 0.00.
+Billing updates may be delayed.
+
+ECR images, the final RDS snapshot, Terraform state storage
+and monitoring resources may continue to incur charges.
+
+Temporary manually created IAM and EKS OIDC resources
+require a separate cleanup review.
+
+Custom domain delegation and ACM HTTPS were excluded with
+user approval. The live deployment used restricted HTTP
+access and demonstration data only.
+
+The existing security findings remain open.
+Successful CI does not mean all security risks are resolved.
