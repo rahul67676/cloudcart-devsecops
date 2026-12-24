@@ -271,6 +271,10 @@ cloudcart/
 | [Troubleshooting](docs/security-recovery-troubleshooting.md) | Security and failure exercises |
 | [Terraform Findings](infrastructure/terraform/SECURITY-FINDINGS.md) | Infrastructure security status |
 
+| [Deployment Runbook](docs/deployment-runbook.md) | Operational deployment procedures |
+| [Troubleshooting Runbook](docs/troubleshooting-runbook.md) | Diagnostic and recovery commands |
+| [Implementation Summary](docs/project-implementation-summary.md) | Final technical implementation evidence |
+
 ## Project Scope and Limitations
 
 CloudCart is a development and learning portfolio project,
