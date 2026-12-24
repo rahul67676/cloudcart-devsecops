@@ -304,3 +304,67 @@ exception scope or expiry.
 
 Regression success is not full security approval.
 Formal overall risk acceptance remains not approved.
+
+---
+
+## December 24, 2026 - Security exception renewal
+
+The CloudCart project owner reviewed and approved renewal
+of all four existing development-only security exceptions
+on December 24, 2026.
+
+| Exception | Findings | Next review |
+|---|---:|---|
+| CLOUDCART-SEC-001 | 2 | 2027-03-24 |
+| CLOUDCART-SEC-002 | 3 | 2027-03-24 |
+| CLOUDCART-SEC-003 | 3 | 2027-03-24 |
+| CLOUDCART-SEC-004 | 2 | 2027-03-24 |
+
+The review period is 90 days.
+
+Original approval dates and previous review dates are
+preserved in the security baseline and review history.
+
+### Current security status
+
+- Original findings: 20.
+- Verified resolved findings: 2.
+- Remaining open findings: 18.
+- Findings with development exceptions: 10.
+- Findings without approved exceptions: 8.
+- Production approval: Not granted.
+- Formal overall risk acceptance: Not approved.
+
+### Updated verification evidence
+
+- ECR image publishing and scanning were verified.
+- Live EKS and RDS development deployment was performed.
+- Restricted EKS endpoint configuration was verified.
+- Private RDS connectivity and TLS were verified.
+- RDS snapshot recovery was successfully tested.
+- Temporary AWS compute and database resources were removed.
+- The encrypted final RDS snapshot was retained.
+
+The earlier assessment sections contain historical results
+and are retained for audit purposes.
+
+### Automated exception validation
+
+The infrastructure security workflow now validates
+exception approval metadata, scope and review dates.
+
+Exceptions remain valid through their recorded review date.
+Expired exceptions fail the metadata validation gate.
+
+This validation does not establish production security
+approval or authorize future live infrastructure provisioning.
+
+### Renewal conditions
+
+- Development scope only.
+- No additional AWS provisioning authorized.
+- No production approval granted.
+- No security findings suppressed.
+- No unresolved findings marked as resolved.
+- Review again before any production deployment or
+  material infrastructure configuration change.
