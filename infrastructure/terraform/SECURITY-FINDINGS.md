@@ -399,3 +399,44 @@ Development exception findings: 10.
 Remaining unapproved findings: 10.
 
 Production security approval remains not granted.
+
+## Day 20 - Security remediation (2026-12-24)
+
+Verified remediation:
+
+- CKV2_AWS_61: S3 lifecycle configuration implemented.
+- CKV_AWS_260: Unrestricted ALB HTTP ingress removed.
+- Additional HTTPS-only S3 bucket policy implemented.
+- Noncurrent S3 object versions expire after 90 days.
+- Incomplete multipart uploads are aborted after seven days.
+- Current state objects have no lifecycle expiration rule.
+- Six VPC Terraform mock tests passed.
+- Checkov detected 18 existing findings and zero new findings.
+- Gitleaks detected no secrets in staged security changes.
+- Both live Terraform applies completed successfully.
+- Both subsequent Terraform plans reported no changes.
+- EKS and RDS remain disabled.
+- Encrypted RDS recovery snapshot remains available.
+
+The active security baseline excludes the two verified resolved
+findings so their reintroduction will be detected as a regression.
+
+Remaining findings require further remediation or formal review.
+Development exceptions do not constitute production approval.
+Existing exception review dates have not been extended.
+
+### Security exception metadata enforcement
+
+The infrastructure security workflow validates exception IDs,
+approval dates, review dates, development-only scope, approval
+status and supporting documentation.
+
+Exceptions remain valid through their recorded review date.
+Expired exceptions fail the infrastructure security workflow.
+
+The positive validation and simulated expiry test were executed
+locally. No exception review dates were extended.
+
+This metadata gate does not grant production approval or enforce
+deployment environment authorization. Existing security findings
+remain open until independently remediated or formally reviewed.

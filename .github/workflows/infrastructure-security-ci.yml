@@ -28,6 +28,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate security exception metadata
+        shell: bash
+        run: |
+          python3 scripts/security/validate-exceptions.py \
+            infrastructure/terraform/checkov-baseline.json
+
       - name: Prepare Terraform scan scope
         shell: bash
         run: |

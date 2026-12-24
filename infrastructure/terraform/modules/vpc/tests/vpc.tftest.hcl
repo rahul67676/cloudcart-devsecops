@@ -12,7 +12,32 @@ variables {
 }
 
 run "verify_vpc_configuration" {
-  command = plan
+  command = apply
+
+
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.alb_https.from_port == 443 &&
+      aws_vpc_security_group_ingress_rule.alb_https.to_port == 443
+    )
+    error_message = "ALB HTTPS ingress must use port 443."
+  }
+
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.application_from_alb.referenced_security_group_id ==
+      aws_security_group.alb.id
+    )
+    error_message = "Application ingress must reference the ALB security group."
+  }
+
+  assert {
+    condition = (
+      aws_vpc_security_group_ingress_rule.database_from_application.referenced_security_group_id ==
+      aws_security_group.application.id
+    )
+    error_message = "Database ingress must reference the application security group."
+  }
 
   assert {
     condition     = aws_vpc.this.cidr_block == "10.0.0.0/16"
