@@ -440,3 +440,33 @@ locally. No exception review dates were extended.
 This metadata gate does not grant production approval or enforce
 deployment environment authorization. Existing security findings
 remain open until independently remediated or formally reviewed.
+
+## Day 21 - Final security exception review
+
+Review date: 2026-12-24.
+
+The project owner approved renewal of the four existing
+development-only security exceptions until 2027-03-24.
+
+The active baseline retains 18 open findings:
+
+- Ten findings covered by development exceptions.
+- Eight findings without approved exceptions.
+
+The two previously resolved findings remain recorded
+in remediation history.
+
+No additional findings were remediated by this renewal.
+
+Remaining production improvements include customer-managed
+KMS encryption, VPC Flow Logs, S3 access logging, replication,
+event notifications, database high availability and extended
+audit log retention.
+
+Security group attachment findings remain subject to
+workload deployment and verification.
+
+Production approval and formal overall risk acceptance
+remain not approved.
+
+No AWS resources were provisioned during this review.

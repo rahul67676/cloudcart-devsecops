@@ -109,9 +109,20 @@
       "production_encryption_required": "KMS",
       "remediation_status": "open",
       "production_approval": "not-approved",
-      "review_date": "2026-12-25",
+      "review_date": "2027-03-24",
       "justification": "Preserve existing encrypted development repositories and images without destructive repository replacement. Production repositories must use KMS encryption.",
-      "documentation": "docs/security-exceptions.md"
+      "documentation": "docs/security-exceptions.md",
+      "review_history": [
+        {
+          "reviewed_on": "2026-12-24",
+          "reviewed_by": "CloudCart project owner",
+          "decision": "renewed-development-only",
+          "previous_review_date": "2026-12-25",
+          "next_review_date": "2027-03-24",
+          "production_approval": "not-approved",
+          "justification": "Retain cost-optimized development controls without additional AWS provisioning. Existing findings remain open."
+        }
+      ]
     },
     {
       "exception_id": "CLOUDCART-SEC-002",
@@ -141,8 +152,19 @@
       ],
       "remediation_status": "open",
       "production_approval": "not-approved",
-      "review_date": "2026-12-25",
-      "documentation": "docs/security-exceptions.md"
+      "review_date": "2027-03-24",
+      "documentation": "docs/security-exceptions.md",
+      "review_history": [
+        {
+          "reviewed_on": "2026-12-24",
+          "reviewed_by": "CloudCart project owner",
+          "decision": "renewed-development-only",
+          "previous_review_date": "2026-12-25",
+          "next_review_date": "2027-03-24",
+          "production_approval": "not-approved",
+          "justification": "Retain cost-optimized development controls without additional AWS provisioning. Existing findings remain open."
+        }
+      ]
     },
     {
       "exception_id": "CLOUDCART-SEC-003",
@@ -173,8 +195,19 @@
       "remediation_status": "open",
       "production_approval": "not-approved",
       "live_provisioning_approval": "not-approved",
-      "review_date": "2026-12-25",
-      "documentation": "docs/security-exceptions.md"
+      "review_date": "2027-03-24",
+      "documentation": "docs/security-exceptions.md",
+      "review_history": [
+        {
+          "reviewed_on": "2026-12-24",
+          "reviewed_by": "CloudCart project owner",
+          "decision": "renewed-development-only",
+          "previous_review_date": "2026-12-25",
+          "next_review_date": "2027-03-24",
+          "production_approval": "not-approved",
+          "justification": "Retain cost-optimized development controls without additional AWS provisioning. Existing findings remain open."
+        }
+      ]
     },
     {
       "exception_id": "CLOUDCART-SEC-004",
@@ -198,8 +231,19 @@
       ],
       "remediation_status": "open",
       "production_approval": "not-approved",
-      "review_date": "2026-12-25",
-      "documentation": "docs/security-exceptions.md"
+      "review_date": "2027-03-24",
+      "documentation": "docs/security-exceptions.md",
+      "review_history": [
+        {
+          "reviewed_on": "2026-12-24",
+          "reviewed_by": "CloudCart project owner",
+          "decision": "renewed-development-only",
+          "previous_review_date": "2026-12-25",
+          "next_review_date": "2027-03-24",
+          "production_approval": "not-approved",
+          "justification": "Retain cost-optimized development controls without additional AWS provisioning. Existing findings remain open."
+        }
+      ]
     }
   ],
   "resolved_findings": [
