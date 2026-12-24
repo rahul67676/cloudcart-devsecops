@@ -23,11 +23,6 @@
       "file_path": "/modules/vpc/security-groups.tf"
     },
     {
-      "check_id": "CKV2_AWS_61",
-      "resource": "aws_s3_bucket.terraform_state",
-      "file_path": "/bootstrap/remote-state/main.tf"
-    },
-    {
       "check_id": "CKV2_AWS_62",
       "resource": "aws_s3_bucket.terraform_state",
       "file_path": "/bootstrap/remote-state/main.tf"
@@ -46,11 +41,6 @@
       "check_id": "CKV_AWS_18",
       "resource": "aws_s3_bucket.terraform_state",
       "file_path": "/bootstrap/remote-state/main.tf"
-    },
-    {
-      "check_id": "CKV_AWS_260",
-      "resource": "module.vpc.aws_vpc_security_group_ingress_rule.alb_http",
-      "file_path": "/modules/vpc/security-groups.tf"
     },
     {
       "check_id": "CKV_AWS_136",
@@ -210,6 +200,24 @@
       "production_approval": "not-approved",
       "review_date": "2026-12-25",
       "documentation": "docs/security-exceptions.md"
+    }
+  ],
+  "resolved_findings": [
+    {
+      "check_id": "CKV2_AWS_61",
+      "resource": "aws_s3_bucket.terraform_state",
+      "file_path": "/bootstrap/remote-state/main.tf",
+      "resolved_on": "2026-12-24",
+      "status": "resolved",
+      "verification": "Checkov scan, live AWS verification and Terraform no-change plan"
+    },
+    {
+      "check_id": "CKV_AWS_260",
+      "resource": "module.vpc.aws_vpc_security_group_ingress_rule.alb_http",
+      "file_path": "/modules/vpc/security-groups.tf",
+      "resolved_on": "2026-12-24",
+      "status": "resolved",
+      "verification": "Checkov scan, live AWS verification and Terraform no-change plan"
     }
   ]
 }
